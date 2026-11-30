@@ -376,7 +376,7 @@ report names the device the change ran on (`screen-viewed-at-real-size-first`). 
 **decided-risk-register.** A project's `DESIGN.md`, in its risks section (arc42, section 11), gives each
 risk its likelihood (low, medium, high), its harm, and what the project does about it, or that it
 does nothing yet. *Why:* a list of risks with no weight cannot be put in order. *Source:* ISO
-31000; arc42, section 11; the owner, Nov 21. *Checked by:* the spec's `tools/standards.py`, in a repo whose check runs it; the project's standards test, over the
+31000; arc42, section 11; the owner, Nov 21. *Checked by:* the template, which creates the risks table; the project's standards test, over the
 section's table. *Not yet checked.*
 
 **decided-rfc3339-utc-time.** A time written as text is RFC 3339 in UTC with a `Z`, to the second unless the
