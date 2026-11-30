@@ -1,0 +1,197 @@
+# SPDX-License-Identifier: LicenseRef-Proprietary
+"""tools/sanitize.py, checked on the material it exists to stop.
+
+Every case starts from a made-up repo and a made-up person. The tool never
+reads the real `.sanitize` file in these tests.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HERE / "tools"))
+
+import sanitize  # noqa: E402 - the tool under test lives beside the generator
+
+
+def findings(text: str, terms: set[str] | None = None) -> list[sanitize.Finding]:
+    """The tool's findings for one block of text."""
+    return sanitize.scan_text(text, terms or set(), "sample.md")
+
+
+def git(repo: Path, *args: str) -> None:
+    """Run a git command that must succeed."""
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "-c",
+            "user.name=Alice Example",
+            "-c",
+            "user.email=alice@example.com",
+            *args,
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+
+class TextTest(unittest.TestCase):
+    """The patterns that find material in one text."""
+
+    def test_a_home_path_is_found(self):
+        self.assertEqual(
+            [finding.kind for finding in findings("open /Users/alice/work\n")],
+            ["home-path"],
+        )
+
+    def test_a_windows_home_path_is_found(self):
+        self.assertEqual(
+            [finding.kind for finding in findings("open C:\\Users\\alice\\work\n")],
+            ["windows-home"],
+        )
+
+    def test_a_generic_test_home_passes(self):
+        self.assertEqual(findings("open /Users/p/work\n"), [])
+        self.assertEqual(findings("open /home/me/work\n"), [])
+        self.assertEqual(findings("open C:\\Users\\p\\work\n"), [])
+
+    def test_a_private_key_header_is_found(self):
+        header = "-----BEGIN " + "PRIVATE KEY-----"
+        self.assertEqual([finding.kind for finding in findings(header + "\n")], ["private-key"])
+
+    def test_a_github_token_is_found_and_redacted(self):
+        token = "ghp_" + "a" * 36
+        found = findings(f"token {token}\n")
+        self.assertEqual([finding.kind for finding in found], ["github-token"])
+        self.assertNotIn(token, found[0].message)
+
+    def test_a_credential_assignment_is_found_and_redacted(self):
+        secret = "supersecretvalue"
+        found = findings(f"API_KEY={secret}\n")
+        self.assertEqual([finding.kind for finding in found], ["credential"])
+        self.assertNotIn(secret, found[0].message)
+        self.assertEqual(findings('TOKEN = "a-workflow-token-0123456789abcdef"\n'), [])
+        self.assertEqual(findings('TOKEN = "an-e2e-page-token-0123456789abcdef"\n'), [])
+        self.assertEqual(findings("token = readWhenThere(path, until)\n"), [])
+
+    def test_a_personal_email_is_found(self):
+        self.assertEqual(
+            [finding.kind for finding in findings("write to alice@real.example.org\n")],
+            ["email"],
+        )
+
+    def test_a_mac_address_is_found(self):
+        self.assertEqual(
+            [finding.kind for finding in findings("host 00:11:22:33:44:55\n")],
+            ["mac-address"],
+        )
+
+    def test_a_private_ip_is_found(self):
+        self.assertEqual(
+            [finding.kind for finding in findings("server 192.168.1.10\n")],
+            ["private-ip"],
+        )
+
+    def test_a_public_ip_passes(self):
+        self.assertEqual(findings("dns 8.8.8.8\n"), [])
+
+    def test_an_ssh_public_key_is_found(self):
+        self.assertEqual(
+            [finding.kind for finding in findings("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample\n")],
+            ["ssh-public-key"],
+        )
+
+    def test_a_local_hostname_is_found(self):
+        self.assertEqual(
+            [finding.kind for finding in findings("reach da5f2c.local\n")],
+            ["local-host"],
+        )
+
+    def test_a_file_called_settings_local_is_not_a_host(self):
+        self.assertEqual(findings("open settings.local.json\n"), [])
+        self.assertEqual(findings("ignore .sanitize.local\n"), [])
+
+    def test_a_multi_label_local_host_is_found(self):
+        self.assertEqual(
+            [finding.kind for finding in findings("reach build.desk.local\n")],
+            ["local-host"],
+        )
+
+    def test_an_example_email_passes(self):
+        self.assertEqual(findings("write to alice@example.com\n"), [])
+        self.assertEqual(findings("write to alice@thread-flow.invalid\n"), [])
+        self.assertEqual(findings("GitHub <noreply@github.com>\n"), [])
+
+    def test_a_term_is_found_as_a_word(self):
+        self.assertEqual(findings("Alice wrote this.\n", {"Alice"})[0].kind, "term")
+        self.assertEqual(findings("Alicea wrote this.\n", {"Alice"}), [])
+
+    def test_clean_text_has_no_finding(self):
+        self.assertEqual(findings("The owner wrote the spec.\n"), [])
+
+
+class TreeTest(unittest.TestCase):
+    """The tool over a real repository's tracked files."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.repo = Path(self.temp.name)
+        git(self.repo, "init", "-q")
+        (self.repo / "README.md").write_text("The owner wrote the spec.\n", encoding="utf-8")
+        git(self.repo, "add", "README.md")
+        git(self.repo, "commit", "-q", "-m", "docs: start")
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_a_secret_file_is_found(self):
+        (self.repo / ".env").write_text("TOKEN=1\n", encoding="utf-8")
+        git(self.repo, "add", "-f", ".env")
+        self.assertIn("secret-file", [finding.kind for finding in sanitize.scan_tree(self.repo, set())])
+
+    def test_a_clean_tree_has_no_finding(self):
+        self.assertEqual(sanitize.scan_tree(self.repo, set()), [])
+
+    def test_the_repository_name_is_not_a_term(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = Path(folder) / "loom"
+            repo.mkdir()
+            git(repo, "init", "-q")
+            git(repo, "config", "user.name", "loom")
+            git(repo, "config", "user.email", "loom@hopecurrent")
+            self.assertNotIn("loom", sanitize.derived_terms(repo))
+
+    def test_a_public_bot_identity_is_not_a_term(self):
+        git(self.repo, "config", "user.name", "flax")
+        git(self.repo, "config", "user.email", "flax@bots.noreply.github.com")
+        terms = sanitize.derived_terms(self.repo)
+        self.assertNotIn("flax", terms)
+        self.assertNotIn("flax@bots.noreply.github.com", terms)
+
+    def test_a_term_removed_from_the_tree_is_found_in_history(self):
+        (self.repo / "README.md").write_text("Alice wrote this.\n", encoding="utf-8")
+        git(self.repo, "add", "README.md")
+        git(self.repo, "commit", "-q", "-m", "docs: name the owner")
+        (self.repo / "README.md").write_text("The owner wrote this.\n", encoding="utf-8")
+        git(self.repo, "add", "README.md")
+        git(self.repo, "commit", "-q", "-m", "docs: do not name the owner")
+        self.assertEqual(sanitize.scan_tree(self.repo, {"Alice"}), [])
+        found = sanitize.scan_history(self.repo, "HEAD", {"Alice"})
+        self.assertTrue(found)
+        self.assertEqual(found[0].kind, "term")
+
+    def test_a_clean_history_has_no_finding(self):
+        self.assertEqual(sanitize.scan_history(self.repo, "HEAD", set()), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

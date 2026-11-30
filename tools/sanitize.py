@@ -1,0 +1,394 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: LicenseRef-Proprietary
+"""Find personal, machine, and secret material before a repository is published.
+
+The tool has three jobs:
+
+- secrets: private-key headers, provider tokens, credential assignments, and
+  tracked `.env`, key, and certificate files;
+- a machine: absolute home paths on macOS, Linux, and Windows, and the local
+  hostname;
+- a person: names and email addresses read from the repository's own git
+  identity and history, plus anything in a local `.sanitize` file.
+
+The local `.sanitize` file is never tracked. It holds terms that are not in
+git, one per line, with `#` for a comment. The same terms may come from
+`SANITIZE_TERMS`, one per line or comma-separated.
+
+    python3 tools/sanitize.py                 # the tree and HEAD's history
+    python3 tools/sanitize.py --tree          # tracked files only
+    python3 tools/sanitize.py --history REV   # commits reachable from REV
+    python3 tools/sanitize.py --no-git-identity
+
+The exit status is 1 when anything is found, 0 when the scan is clean.
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import os
+import re
+import socket
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import urlparse
+
+EXAMPLES = {
+    "example.com",
+    "example.org",
+    "example.net",
+    "noreply.github.com",
+    "users.noreply.github.com",
+    "bots.noreply.github.com",
+}
+SECRET_PATTERNS = (
+    ("private-key", re.compile(r"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----")),
+    (
+        "github-token",
+        re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b"),
+    ),
+    ("provider-key", re.compile(r"\bsk-[A-Za-z0-9]{20,}\b")),
+    ("slack-token", re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b")),
+    ("aws-key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    (
+        "mac-address",
+        re.compile(r"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b"),
+    ),
+    (
+        "private-ip",
+        re.compile(
+            r"\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}"
+            r"|192\.168\.\d{1,3}\.\d{1,3}"
+            r"|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b"
+        ),
+    ),
+    (
+        "ssh-public-key",
+        re.compile(r"\b(?:ssh-rsa|ssh-ed25519|ecdsa-sha2-nistp\d+) [A-Za-z0-9+/=]{20,}"),
+    ),
+    ("local-host", re.compile(r"(?<!\.)\b(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+local\b(?!\.)")),
+)
+CREDENTIAL = re.compile(
+    r"(?i)(?:\b[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD)\b"
+    r"|\b(?:api[_-]?key|secret|token|password|passwd|pwd|private[_-]?key)\b)"
+    r"\s*[:=]\s*(?:[\"']([A-Za-z0-9_./+=-]{12,})[\"']|([A-Za-z0-9_./+=-]{16,})(?=\s*(?:$|[#;,])))"
+)
+TEST_SECRET = re.compile(r"(?i)(example|test|e2e|dummy|fake|sample|placeholder|workflow|replay|invalid)")
+HOME_PATTERNS = (
+    ("home-path", re.compile(r"(?:/Users/|/home/)[A-Za-z0-9._-]+")),
+    (
+        "windows-home",
+        re.compile(r"\b[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s\"']+", re.IGNORECASE),
+    ),
+    ("windows-unc", re.compile(r"\\\\Users\\\\[^\\\s\"']+")),
+)
+EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+SECRET_FILE = re.compile(
+    r"(^|/)(?:\.env(?:\.|$)|id_rsa|id_ed25519|.*\.pem|.*\.key)$", re.IGNORECASE
+)
+SELF = {"tools/sanitize.py", "tests/test_sanitize.py"}
+TEST_HOMES = {"p", "me", "someone", "cwd-canary", "example", "user", "nobody"}
+COMMON_WORDS = {
+    "and",
+    "com",
+    "for",
+    "from",
+    "github",
+    "home",
+    "local",
+    "net",
+    "org",
+    "the",
+    "user",
+    "with",
+}
+
+
+@dataclasses.dataclass(frozen=True)
+class Finding:
+    """One place that must not be published."""
+
+    where: str
+    kind: str
+    message: str
+
+
+def git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """Run git in `root` and return its result."""
+    return subprocess.run(
+        ["git", "-C", str(root), *args], capture_output=True, text=True, check=False
+    )
+
+
+def add_identity(terms: set[str], value: str) -> None:
+    """Add a git name or email, and the parts that identify it on their own."""
+    value = value.strip()
+    if len(value) < 3:
+        return
+    terms.add(value)
+    if "@" in value:
+        local = value.split("@", 1)[0]
+        if len(local) >= 3:
+            terms.add(local)
+    else:
+        for part in value.split():
+            if len(part) >= 3:
+                terms.add(part)
+
+
+def is_bot(email: str) -> bool:
+    """Whether an address is a public machine identity, not a person."""
+    address = email.strip().lower()
+    return address == "noreply@github.com" or address.endswith(
+        ("@bots.noreply.github.com", "@users.noreply.github.com")
+    )
+
+
+def read_terms(path: Path | None, root: Path) -> set[str]:
+    """Terms from a named file, `.sanitize`, the environment, and the machine."""
+    terms: set[str] = set()
+    files = [path] if path else [root / ".sanitize", root / ".sanitize.local"]
+    for candidate in files:
+        if candidate and candidate.is_file():
+            for line in candidate.read_text(encoding="utf-8").splitlines():
+                line = line.split("#", 1)[0].strip()
+                if line:
+                    terms.add(line)
+    for line in os.environ.get("SANITIZE_TERMS", "").replace(",", "\n").splitlines():
+        if line.strip():
+            terms.add(line.strip())
+    return terms
+
+
+def derived_terms(root: Path) -> set[str]:
+    """What this checkout knows about its person and machine; never committed."""
+    terms: set[str] = set()
+    name = git(root, "config", "--get", "user.name")
+    email = git(root, "config", "--get", "user.email")
+    if name.returncode == 0 and email.returncode == 0:
+        if not is_bot(email.stdout):
+            add_identity(terms, name.stdout)
+            add_identity(terms, email.stdout)
+    done = git(root, "log", "--all", "--format=%an%x1f%ae%x1f%cn%x1f%ce%x1e")
+    if done.returncode == 0:
+        for row in done.stdout.split("\x1e"):
+            parts = row.strip("\n").split("\x1f")
+            if len(parts) < 4:
+                continue
+            for who, address in ((parts[0], parts[1]), (parts[2], parts[3])):
+                if is_bot(address):
+                    continue
+                add_identity(terms, who)
+                add_identity(terms, address)
+    home = Path.home()
+    terms.update(
+        {
+            str(home),
+            home.name,
+            f"/Users/{home.name}",
+            f"/home/{home.name}",
+            f"C:\\Users\\{home.name}",
+        }
+    )
+    for host in (socket.gethostname(), socket.gethostname().split(".")[0]):
+        if len(host) >= 3:
+            terms.add(host)
+    if sys.platform == "darwin":
+        for key in ("ComputerName", "LocalHostName"):
+            done = subprocess.run(
+                ["scutil", "--get", key], capture_output=True, text=True, check=False
+            )
+            if done.returncode == 0 and done.stdout.strip():
+                terms.add(done.stdout.strip())
+    done = git(root, "remote", "-v")
+    if done.returncode == 0:
+        for line in done.stdout.splitlines():
+            parts = line.split()
+            if len(parts) < 2:
+                continue
+            host = urlparse(parts[1]).hostname
+            if host and host not in {"github.com", "localhost"}:
+                terms.add(host)
+    terms.discard(root.name)
+    terms.discard(root.name.lower())
+    return {term for term in terms if len(term) >= 3 and term.lower() not in COMMON_WORDS}
+
+
+def term_pattern(term: str) -> re.Pattern[str]:
+    """A term with word boundaries when it is a word, and as text otherwise."""
+    escaped = re.escape(term)
+    if re.match(r"^\w", term) and re.search(r"\w$", term):
+        return re.compile(rf"(?<!\w){escaped}(?!\w)", re.IGNORECASE)
+    return re.compile(escaped, re.IGNORECASE)
+
+
+def redact(text: str) -> str:
+    """A match long enough to identify, short enough not to leak."""
+    return text[:4] + "…" if len(text) > 4 else "[redacted]"
+
+
+def scan_text(
+    text: str, terms: set[str], where: str, generic: bool = True
+) -> list[Finding]:
+    """Every finding in one text, line by line.
+
+    `generic` is false for the sanitizer and its fixtures, which hold the
+    patterns and examples the scan exists to find.
+    """
+    found: list[Finding] = []
+    patterns = [(kind, regex) for kind, regex in SECRET_PATTERNS]
+    patterns += [(kind, regex) for kind, regex in HOME_PATTERNS]
+    term_regexes = [(term, term_pattern(term)) for term in sorted(terms)]
+    for number, line in enumerate(text.splitlines(), 1):
+        place = f"{where}:{number}"
+        if generic:
+            for kind, regex in patterns:
+                match = regex.search(line)
+                if match and kind in {"home-path", "windows-home", "windows-unc"}:
+                    name = re.split(r"[/\\]", match.group(0))[-1]
+                    if name.lower() in TEST_HOMES:
+                        continue
+                if match:
+                    found.append(Finding(place, kind, redact(match.group(0))))
+            match = CREDENTIAL.search(line)
+            if match:
+                value = match.group(1) or match.group(2) or ""
+                if not TEST_SECRET.search(value):
+                    found.append(Finding(place, "credential", redact(value)))
+            for match in EMAIL.finditer(line):
+                address = match.group(0).lower()
+                domain = address.split("@", 1)[1]
+                allowed = domain in EXAMPLES or domain.endswith((".invalid", ".test"))
+                if address != "noreply@github.com" and not allowed:
+                    found.append(Finding(place, "email", redact(match.group(0))))
+        for term, regex in term_regexes:
+            if regex.search(line):
+                found.append(Finding(place, "term", term))
+    return found
+
+
+def text_files(root: Path) -> list[str]:
+    """Every tracked path."""
+    done = git(root, "ls-files", "-z")
+    return [path for path in done.stdout.split("\0") if path]
+
+
+def scan_tree(root: Path, terms: set[str]) -> list[Finding]:
+    """Every tracked file's paths and text."""
+    found: list[Finding] = []
+    for path in text_files(root):
+        if SECRET_FILE.search(path):
+            found.append(Finding(path, "secret-file", "a key, certificate, or env file"))
+        full = root / path
+        try:
+            data = full.read_bytes()
+        except OSError:
+            continue
+        if b"\0" in data[:8000]:
+            continue
+        generic = path not in SELF
+        found += scan_text(path, terms, path, generic)
+        found += scan_text(data.decode("utf-8", errors="replace"), terms, path, generic)
+    return found
+
+
+def scan_history(root: Path, rev: str, terms: set[str]) -> list[Finding]:
+    """Every added or removed line in the commits reachable from `rev`."""
+    found: list[Finding] = []
+    seen: set[tuple[str, str, str]] = set()
+    meta = git(
+        root,
+        "log",
+        "--format=%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%B%x1e",
+        rev,
+    )
+    if meta.returncode == 0:
+        for row in meta.stdout.split("\x1e"):
+            parts = row.strip("\n").split("\x1f")
+            if len(parts) < 6:
+                continue
+            short = parts[0][:12]
+            for finding in scan_text("\n".join(parts[1:]), terms, f"commit {short}"):
+                key = (finding.where, finding.kind, finding.message)
+                if key not in seen:
+                    seen.add(key)
+                    found.append(finding)
+    done = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(root),
+            "log",
+            "-p",
+            "--no-color",
+            "--format=commit %H",
+            rev,
+            "--",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        return [Finding(rev, "git", done.stderr.strip() or "cannot read history")]
+    commit = rev
+    path = "?"
+    for line in done.stdout.splitlines():
+        if line.startswith("commit "):
+            commit = line.split(" ", 1)[1][:12]
+            continue
+        if line.startswith("+++ b/"):
+            path = line[6:]
+            continue
+        if line.startswith(("--- a/", "Binary files ", "index ", "diff --git ")):
+            continue
+        if not line.startswith(("+", "-")):
+            continue
+        body = line[1:]
+        for finding in scan_text(body, terms, f"{commit}:{path}", path not in SELF):
+            key = (finding.where, finding.kind, finding.message)
+            if key not in seen:
+                seen.add(key)
+                found.append(finding)
+    return found
+
+
+def main(argv: list[str]) -> int:
+    """Scan the tree and history and print one line per finding."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", default=".", help="the repository root")
+    parser.add_argument("--tree", action="store_true", help="scan tracked files")
+    parser.add_argument(
+        "--history", nargs="?", const="HEAD", metavar="REV", help="scan history from REV"
+    )
+    parser.add_argument("--terms", type=Path, help="a file of extra terms")
+    parser.add_argument(
+        "--no-git-identity", action="store_true", help="do not read names from git"
+    )
+    parser.add_argument("--max", type=int, default=0, help="stop after N findings")
+    args = parser.parse_args(argv)
+    root = Path(args.root).resolve()
+    if not (root / ".git").exists():
+        print(f"sanitize: {root} is not a git repository", file=sys.stderr)
+        return 2
+    terms = read_terms(args.terms, root)
+    if not args.no_git_identity:
+        terms |= derived_terms(root)
+    found: list[Finding] = []
+    if args.tree or not (args.tree or args.history):
+        found += scan_tree(root, terms)
+    if args.history:
+        found += scan_history(root, args.history, terms)
+    for finding in found[: args.max or None]:
+        print(f"{finding.where}: {finding.kind}: {finding.message}")
+    if found:
+        print(f"sanitize: {len(found)} finding(s); do not publish this tree.", file=sys.stderr)
+        return 1
+    print("sanitize: clean")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

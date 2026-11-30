@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-Proprietary
+# doc-positive-statements: positive terms where they can be used. A flag for a person to
+# read; some negatives are the plainest way to say a thing.
+description: "The spec's rule doc-positive-statements (spec/WORKING.md): positive terms where they can be used."
+link: https://digital.gov/resources/federal-plain-language-guidelines
+extends: existence
+message: "doc-positive-statements: '%s' is a negative. Say it positively where you can."
+level: suggestion
+ignorecase: true
+tokens:
+  - never
+  - nothing
+  - nobody
+  - no one
+  - none
+  - cannot
+  - "can't"
+  - "don't"
+  - "doesn't"
+  - "won't"
+  - "isn't"
+  - "aren't"

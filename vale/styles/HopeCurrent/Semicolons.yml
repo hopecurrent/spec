@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: LicenseRef-Proprietary
+# doc-parallel-items-as-list: two or more semicolons in one sentence are a list.
+description: "The spec's rule doc-parallel-items-as-list (spec/WORKING.md): parallel items go in a real list."
+extends: occurrence
+message: "doc-parallel-items-as-list: two or more semicolons. Make it a list."
+level: suggestion
+scope: sentence
+max: 1
+token: ';'

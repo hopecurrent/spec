@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LicenseRef-Proprietary
+# doc-positive-statements: no verdicts and no clever turns. Say what is true or what to do.
+description: "The spec's rule doc-positive-statements (spec/WORKING.md): state what is true or what to do, without a verdict or a clever turn."
+extends: existence
+message: "doc-positive-statements: '%s' reads as a verdict or a clever turn. Say what is true or what to do."
+level: warning
+ignorecase: true
+tokens:
+  - '(?:is|are|was) wrong'
+  - 'however (?:clean|clever|elegant|good|well|tempting|nice|neat)'
+  - 'however well'
+  - 'even if (?:you|it|they) (?:think|seem|look|feel)s?'
+  - 'no matter how'
+  - 'make no mistake'
+  - 'full stop'
+  - 'plain and simple'
+  - 'simply put'
+  - 'let that sink in'
+  - "(?:that|this) is the point"
+  - 'not a bug'
+  - 'is not optional'

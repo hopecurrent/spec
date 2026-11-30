@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: LicenseRef-Proprietary
+# doc-parallel-items-as-list: a flag on sentences over 25 words, for a person to read.
+description: "The spec's rule doc-parallel-items-as-list (spec/WORKING.md): a long sentence is a flag for a person to read."
+link: https://digital.gov/resources/federal-plain-language-guidelines
+extends: occurrence
+message: "doc-parallel-items-as-list: this sentence is over 25 words. Split it, or make a list."
+level: suggestion
+scope: sentence
+max: 25
+token: '\b\w+\b'

@@ -1,0 +1,4 @@
+{{- /* SPDX-License-Identifier: LicenseRef-Proprietary */ -}}
+{{- /* One alert per line, line:level:rule:message, for prose-check.sh. */ -}}
+{{- range .Files}}{{- range .Alerts}}{{.Line}}:{{.Severity}}:{{.Check}}:{{.Message}}
+{{end}}{{end}}

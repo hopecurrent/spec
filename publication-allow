@@ -1,0 +1,14 @@
+# The addresses a published history may carry, one per line. Nothing else passes:
+# there is no form or pattern accepted on its own, so an address nobody thought
+# about fails instead of passing quietly.
+#
+# The owner changes this file, in this repository, and a pull request cannot. A
+# repository that could add to the list that judges it is the same hole as a
+# candidate that changes its own checks (WORKING.md, `git-checks-from-the-base`).
+#
+# The owner's public address, the one GitHub writes when the email is private.
+346105826+mistysunset@users.noreply.github.com
+# The character that authors the work on this desk.
+flax@bots.noreply.github.com
+# GitHub's own committer, on a rebase merge.
+noreply@github.com

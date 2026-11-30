@@ -1,0 +1,10 @@
+# Packages installed by `vale sync`; only the org's own style is kept in git.
+/*
+!/HopeCurrent/
+!/.gitignore
+# The org's own vocabulary is kept; the packages' vocabularies are not.
+!/config/
+/config/*
+!/config/vocabularies/
+/config/vocabularies/*
+!/config/vocabularies/HopeCurrent/

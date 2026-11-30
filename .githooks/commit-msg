@@ -1,0 +1,34 @@
+#!/bin/sh
+# decided-fix-carries-failing-test
+sh "$(dirname "$0")/fix-with-test.sh" "$1" || exit 1
+# git-license-and-conduct-files, git-spdx-license-identifier, words
+sh "$(dirname "$0")/staged-checks.sh" || exit 1
+# The git server refuses a commit whose subject does not match its
+# commitMessage.subjectPattern (the spec, WORKING.md, section 7; the
+# the git worker repo):
+#   ^(feat|fix|docs|chore|refactor|test|ci|build|perf|style)
+#   (\([a-z0-9-]+\))?!?: [a-z].+          (one line there)
+# type(scope): description, the scope optional and one word, the description
+# starting lowercase. If the server's rule changes, change it here too.
+# Turn it on once per clone:  git config core.hooksPath .githooks
+subject=$(sed -n '1p' "$1")
+TYPES="feat|fix|docs|chore|refactor|test|ci|build|perf|style"
+case "$subject" in
+  # an empty message is git's to refuse; a comment line means a template
+  "" | "#"*) exit 0 ;;
+esac
+if printf '%s\n' "$subject" \
+  | grep -Eq "^($TYPES)(\\([a-z0-9-]+\\))?!?: [a-z].+"; then
+  exit 0
+fi
+cat >&2 <<MSG
+commit-msg: the git server will refuse this subject:
+  $subject
+It wants  type(scope): description  with a one-word scope and a lowercase
+first word, for example
+  feat(lsys): a pull of an empty buffer gives zeros
+  docs(map): the surface area and what can run in parallel
+Types: feat fix docs chore refactor test ci build perf style.
+The scope is optional.
+MSG
+exit 1
