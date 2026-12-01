@@ -149,6 +149,7 @@ its reason, its source, and its check.
 |---|---|
 | `work-item-file-in-repo` | Every repo keeps a file at its root, `LANES.md`, with one table, a row for each lane: its id, what it covers, who works it (`owner`, a question to answer; `session`, code or docs), its state (`open`, `waiting`, `in progress`, `done`), the lanes it waits on, its branch while in progress, and the doc that says more |
 | `work-item-file-checked-against-git` | A check holds each lanes file to what is really open: every state is one of the four; a lane in `waiting` names at least one lane, and every lane it names is in the file; a session's lane in progress names a branch git has; a lane in progress names every branch not merged into `main`; no two lanes share an id |
+| `work-item-ready` | A work item (an issue, a task file, or a brief that names one change) is ready when it states the outcome, the verification, the scope, the dependencies, and, for a change that holds money, legal standing, or custody, the proof plan; the owner accepts it; and a deterministic check is part of the gate |
 
 **Tests and their records** (WORKING.md, section 6).
 

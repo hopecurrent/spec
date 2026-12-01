@@ -39,7 +39,7 @@ every lane writes to.
   words that could go two ways. Where the owner already said to do it, plainly,
   that is the yes: do it, and ask only about what you add.
 - Write or change the lane's row in `LANES.md` before the work, `in progress` with its branch
-  (`work-item-file-in-repo`, `work-item-file-checked-against-git`). A lane's branch carries its code, tests, and doc together.
+  (`work-item-file-in-repo`, `work-item-file-checked-against-git`, `work-item-ready`). A lane's branch carries its code, tests, and doc together.
 - Every rule on what reaches the owner and what a session decides alone applies from the first
   word: `owner-not-asked-inside-approved-task`, `owner-long-run-queues-questions`, `owner-reproduce-before-asking`, `owner-goal-and-deadline-are-the-plan`, `owner-decisions-in-docs-not-session-memory`, `owner-no-regression`, `owner-model-agnostic`, `owner-answers-by-number-or-button`, `owner-never-troubleshoots`.
 - Before taking work up, running in the background, or changing a core part, the rules of the

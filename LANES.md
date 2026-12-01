@@ -36,4 +36,5 @@ corrects its row, and adds the lanes that have no branch yet.
 | `security-policy` | The reporting policy the `git-security-policy-file` rule asks for | session | done | | | `SECURITY.md` |
 | `generic-checks` | A checker checks a property; a layout belongs in the template. The doc proposes trimming `tools/standards.py` to the lane check and delegating the rest; the owner's word, Nov 30 | session | open | | | docs/14-checkers-are-generic.md |
 | `proof-bar` | The bar for new code: a model and reproducible evidence for custody and canonization, and the tasks to bring the existing code up; the owner's word, Nov 30 | session | in progress | | `main` | docs/15-the-canonization-loop.md |
+| `issue-ready-rule` | The work-item readiness rule, `work-item-ready`; the owner's word, Nov 30 | session | in progress | | `work/issue-ready-rule` | WORKING.md |
 

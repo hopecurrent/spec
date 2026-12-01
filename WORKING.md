@@ -416,6 +416,17 @@ kept. *Checked by:* the spec's `tools/standards.py`, in a repo whose check runs 
 reads every repo's file and shows what does not hold. *Not yet checked* in each repo's own lint
 script.
 
+**work-item-ready.** A work item (an issue, a task file, or a brief that names one change) is
+ready when it states the outcome, the verification, the scope, the dependencies, and, for a change
+that holds money, legal standing, or custody, the proof plan; the owner accepts it; and a
+deterministic check is part of the gate. A model may contribute to the gate, but its output alone
+does not make the item ready. Editing a ready work item makes it unready; work already started is
+not stopped automatically, and the item says whether the change needs a revert or is benign. Ready
+does not mean worth doing. *Why:* a worker starts only a task whose outcome and evidence are
+stated; a model is not the only gate; an edit invalidates readiness; ready is not a value decision.
+*Source:* the owner, Nov 30. *Checked by:* review, until a deterministic check for a work item
+exists. Name the check when it exists. *Not yet checked.*
+
 ## 5. What the work stands on
 
 From Hennri (`WEIGHT-BEARING.md`).
