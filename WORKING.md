@@ -173,7 +173,7 @@ explainer for each of the use cases, maybe arc42 for the entire system"; "design
 more technical style"); W3C TAG, *Writing Effective Explainers*, and its template; arc42 (CC BY-SA
 4.0); docs/09. *Bad:* a `DESIGN.md` that holds a use case's rejected options beside the parts table.
 *Good:* `docs/NN-explainer-what-it-is.md` for the use case, and its decision written into
-`DESIGN.md`'s decisions section. *Checked by:* the spec's `tools/standards.py` (arc42's twelve sections by their headings), in a repo whose check runs it; `doc-kind-fixes-sections`'s check of the headings. *Not yet checked.*
+`DESIGN.md`'s decisions section. *Checked by:* the template, which creates `DESIGN.md` in arc42's twelve sections; `doc-kind-fixes-sections`'s check of the headings. *Not yet checked.*
 
 **doc-arc42-questions-before-design-change.** Before a session changes a system's design, it answers arc42's questions
 for the change in the project's `DESIGN.md`: which constraint applies (section 2); what crosses
@@ -237,8 +237,8 @@ it, a dated section at its end says what the session built and how it checked it
 *Why:* one shape for every doc that asks the owner something, and one place for what happened on
 a day, apart from what a part does. *Source:* Jasper's Street Studio, `docs/04`; the owner, Nov 14
 (the reasons and the questions go in a dated doc, and a specification holds neither). *Checked
-by:* the spec's `tools/standards.py` (no opening from the deleted `O-answer-first`, as a heading
-or a bold label), in a repo whose check runs it; `doc-kind-fixes-sections`'s check of the headings. *Not yet checked.*
+by:* the template, which opens a dated doc with no `O-answer-first` heading or bold label;
+`doc-kind-fixes-sections`'s check of the headings. *Not yet checked.*
 
 **doc-single-source-of-truth.** One place holds the decisions, the parked items, and the work in
 progress: the project's design doc for decisions, `LANES.md` for the work in progress, and the
@@ -559,13 +559,13 @@ serves only the writer. *Source:* the git worker, `commitMessage.subjectPattern`
 **git-hooks-path-set.** Each clone turns its hooks on once (`git config core.hooksPath .githooks`).
 The pre-commit hook runs the linters: no commit while they find anything. *Why:* a check at
 commit time costs seconds; the same finding at push time cost two history rewrites. *Source:*
-[docs/06](docs/06-what-the-git-history-says.md). *Checked by:* the spec's `tools/standards.py`, in a repo whose check runs it; `org clone` and `org adopt` turn a clone's hooks on, and the cloud session
+[docs/06](docs/06-what-the-git-history-says.md). *Checked by:* `setup`'s installer, which sets the hooks path in the clone; `org clone` and `org adopt` turn a clone's hooks on, and the cloud session
 start turns them on for every repo in its container.
 
 **git-spdx-license-identifier.** Every code file (`.py`, `.js`, `.ts`, `.go`, `.rs`) carries `SPDX-License-Identifier:`
 in its first 2000 characters, built files included; the identifier is the org's
 (`decided-one-license`). *Why:* a built bundle once had its branch's history rewritten for the lack. *Source:* the git worker's rules; the owner, Oct 29.
-*Checked by:* the spec's `tools/standards.py`, in a repo whose check runs it; each repo's `.githooks/commit-msg`, through the setup repo's tested `githooks/staged-checks.sh`; the lint script.
+*Checked by:* `reuse lint` in each repo's check; each repo's `.githooks/commit-msg`, through the setup repo's tested `githooks/staged-checks.sh`; the lint script. (refactor(standards): keep the lane check and delegate the rest)
 
 **git-no-cloud-key-pattern.** Nothing shaped like a cloud key (`AKIA` and sixteen capitals, even
 Amazon's documented example) goes into a commit; a test that needs one writes it in two halves
@@ -574,7 +574,7 @@ joined with `+`. *Why:* a key in history is a key leaked. *Source:* the git work
 
 **git-license-and-conduct-files.** Every repo has `LICENSE` and `CODE_OF_CONDUCT.md` at its root on `main`,
 copied from the setup repo before the first push. *Why:* the license is the org's one license (`decided-one-license`). *Source:* the git worker's rules.
-*Checked by:* the spec's `tools/standards.py`, in a repo whose check runs it; each repo's `.githooks/commit-msg`, through the setup repo's tested `githooks/staged-checks.sh`.
+*Checked by:* `reuse` for the licence and `setup` for the conduct file; each repo's `.githooks/commit-msg`, through the setup repo's tested `githooks/staged-checks.sh`. (refactor(standards): keep the lane check and delegate the rest)
 
 **git-protected-branches.** The server protects `main` and `release`: no force push, no delete. *Why:* history
 that can be rewritten is not a record. *Source:* the git worker's rules. *Checked by:* the server.
@@ -624,7 +624,7 @@ checked.*
 **git-lock-file-committed.** Every repo with third-party dependencies commits its lock file, and the build
 installs from it and from nothing else. *Why:* without a lock file two builds of one commit
 differ, and a dependency can change under the org. *Source:* SLSA, "dependencies complete"; the
-Twelve-Factor App, II; the owner, Nov 19 and Nov 21. *Checked by:* the spec's `tools/standards.py`, in a repo whose check runs it; the staged-checks hook refuses
+Twelve-Factor App, II; the owner, Nov 19 and Nov 21. *Checked by:* the build tool, which refuses a lockless install; the staged-checks hook refuses
 a manifest change with no lock-file change beside it. *Not yet checked.*
 
 **git-code-signed-release.** A build machine signs each release it builds, and the install refuses a build
@@ -644,7 +644,7 @@ checked.*
 someone reports a hole and the time within which the org answers, and it holds no personal name
 (`account-no-personal-names`). *Why:* a program that promises privacy needs a way for a stranger to say
 it is broken. *Source:* the OpenSSF best practices badge, "vulnerability report process"; the
-owner, Nov 21. *Checked by:* the spec's `tools/standards.py`, in a repo whose check runs it; the staged-checks hook, beside `git-license-and-conduct-files`. *Not yet checked.*
+owner, Nov 21. *Checked by:* the template, and the owner's review; the staged-checks hook, beside `git-license-and-conduct-files`. *Not yet checked.*
 
 ## 8. Things that bite on these machines
 

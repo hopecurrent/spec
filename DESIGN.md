@@ -47,7 +47,7 @@ engineer would use"). *Checked by:* `design-pattern-table`.
 and *departs*, where the code is not yet what the pattern asks, said plainly. A new part comes
 with its row; a test fails a code file that has none. The same doc lists the project's
 boundaries (`design-ports-table`). *Why:* the table is the one place a reader learns the design, and
-the test keeps it true. *Source:* the owner, Oct 27; Hennri, `docs/03`. *Checked by:* the spec's `tools/standards.py` (that the table is there), in a repo whose check runs it; the
+the test keeps it true. *Source:* the owner, Oct 27; Hennri, `docs/03`. *Checked by:* the template, which creates the table; the
 project's standards test (Beep Do's `tests/test_standards.py` is the shape). *Not yet checked*
 in every repo.
 
@@ -436,7 +436,7 @@ trait object, decided per port, with the reason docked beside it and looked at a
 port changes (the owner, Nov 4: "per port ... it needs to be reasoned out, and the important
 part is that as things change, we know that we should look at that reason again"). A part with
 ports and no row fails a test. *Why:* the reason for a port's shape gets lost unless the session
-writes it beside the port. *Source:* section 2, made specific; Seemann. *Checked by:* the spec's `tools/standards.py` (that the table is there), in a repo whose check runs it; the
+writes it beside the port. *Source:* section 2, made specific; Seemann. *Checked by:* the template, which creates the table; the
 project's standards test (Beep Do's `tests/test_standards.py` is the shape), with a ports
 section. *Not yet checked.*
 
@@ -470,7 +470,7 @@ does yet. A test walks the model and the parts table and fails a part with no ro
 `doc-security-claim-names-attacker` asks a security claim to name its attacker, and a claim with no attacker named cannot
 be checked. *Source:* Shostack, *Threat Modeling: Designing for Security* (2014); STRIDE
 (Kohnfelder and Garg, Microsoft, 1999); section 3's pattern "doc checked by a test";
-greenthread's design, Nov 19; the owner, Nov 21. *Checked by:* the spec's `tools/standards.py` (that the section is there where the design doc uses a word such as privacy or encrypted), in a repo whose check runs it; the project's standards test,
+greenthread's design, Nov 19; the owner, Nov 21. *Checked by:* the template, which creates the section; the project's standards test,
 over the model and the parts table. *Not yet checked.*
 
 **design-quality-goal-iso-25010-checked.** Every quality goal in a project's `DESIGN.md` (arc42, section 10) names
@@ -478,7 +478,7 @@ its characteristic in ISO/IEC 25010 and the check that shows it holds; a check t
 real device carries the release-test mark (`test-end-to-end-marked-release-only`). *Why:* a quality goal with no
 check is unchecked, and the standard's names let two repos mean the same thing by
 "reliable". *Source:* ISO/IEC 25010:2023; arc42, section 10; greenthread's design, Nov 19; the
-owner, Nov 21. *Checked by:* the spec's `tools/standards.py`, in a repo whose check runs it; the project's standards test fails a row with an empty check
+owner, Nov 21. *Checked by:* the template, which creates the quality table; the project's standards test fails a row with an empty check
 column. *Not yet checked.*
 
 **design-requirement-traceability.** Every constraint with an id in a project's `DESIGN.md` names the test that verifies
