@@ -12,3 +12,7 @@
 flax@bots.noreply.github.com
 # GitHub's own committer, on a rebase merge.
 noreply@github.com
+# Loom's worker, on commits it made before the deployment named an identity.
+loom@localhost
+# Loom's worker account on GitHub.
+loom@users.noreply.github.com
