@@ -318,7 +318,7 @@ its reason, its source, and its check.
 | `runtime-bounded-resources` | Every queue, list, cache, thread count and retry has a stated largest size |
 | `runtime-measured-claims` | A claim about time, CPU, packets, or power comes from a measurement on the target and carries the number and the date |
 | `runtime-rule-becomes-check` | A rule that must hold every time is a hook, a refusal in the server, a linter, or a check; a prompt file holds only what may bend |
-| `runtime-unattended-run-conditions` | A session runs unattended only with every one of these: a stated done condition, a check it can run itself, a worktree and a branch that it alone may change, a cap on turns and on spend, a person who approves the merge, and its first runs watched |
+| `runtime-unattended-run-conditions` | A session runs unattended only with every one of these: a stated done condition, a check it can run itself, a worktree and a branch that it alone may change, a cap on turns and on spend, an issue the owner approved before the run, a gate that lands only a merged tree that passed the checks, and its first runs watched |
 | `runtime-state-outside-source-tree` | A program keeps its state (databases, logs, keys, caches, clones, worktrees) under one root that an environment variable names |
 | `runtime-config-from-environment` | Every value that differs between deploys comes from an environment variable or from a settings file that a variable names: a path, an address, a model, a key's location |
 | `runtime-stop-stops-everything` | A process that starts others stops them when it stops |

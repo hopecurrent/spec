@@ -4,6 +4,12 @@ One line per version: the date that names it, what changed, and why. The newest 
 
 ## 2026-12-03
 
+**An approved issue is the only approval an unattended run needs**, at the owner's word.
+`runtime-unattended-run-conditions` asked for a person who approves the merge, and a session read
+that as a second question after a green run. The rule now asks for an issue the owner approved and a
+gate that lands only a merged tree that passed the checks. Why: the owner, Dec 3, "all i do is
+approve issues for the queue".
+
 **Four runtime rules from the Twelve-Factor App**, at the owner's word, in CODE-STANDARDS.md,
 section 5: `runtime-state-outside-source-tree`, `runtime-config-from-environment`,
 `runtime-stop-stops-everything` and `runtime-agent-runs-in-container`. They take factors III,

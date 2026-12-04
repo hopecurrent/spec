@@ -219,9 +219,13 @@ the rules with no check whose breach turned up since the last run. *Not yet chec
 
 **runtime-unattended-run-conditions.** A session runs unattended only with every one of these: a stated done
 condition, a check it can run itself, a worktree and a branch that it alone may change, a cap on
-turns and on spend, a person who approves the merge, and its first runs watched. *Why:* nobody
-corrects the wrong assumption at three in the morning. *Source:* Anthropic's best practices;
-Pocock; Huntley ([docs/07](docs/07-what-the-field-has-found.md)). *Checked by:* the job's file
+turns and on spend, an issue the owner approved before the run, a gate that lands only a merged
+tree that passed the checks, and its first runs watched. The owner's approval of the issue is the
+only approval: a run that passes the gate lands without a second question. *Why:* nobody
+corrects the wrong assumption at three in the morning, and the owner's hours go to choosing the
+work, not to approving each merge. *Source:* Anthropic's best practices; Pocock; Huntley
+([docs/07](docs/07-what-the-field-has-found.md)); the owner, Dec 3 ("the whole point of loom is
+to land things so all i do is approve issues for the queue"). *Checked by:* the job's file
 in the setup repo's cron folder names each (`bounds`, `rate`). *Not yet checked.*
 
 **runtime-state-outside-source-tree.** A program keeps its state (databases,
