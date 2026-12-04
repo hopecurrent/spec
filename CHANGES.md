@@ -2,6 +2,15 @@
 
 One line per version: the date that names it, what changed, and why. The newest is first.
 
+## 2026-12-03
+
+**Four runtime rules from the Twelve-Factor App**, at the owner's word, in CODE-STANDARDS.md,
+section 5: `runtime-state-outside-source-tree`, `runtime-config-from-environment`,
+`runtime-stop-stops-everything` and `runtime-agent-runs-in-container`. They take factors III,
+VI, IX, and X. Why: loom keeps its database, key and worktrees in the source tree; on Dec 3 a
+worker ran against the live checkout with the owner's key and spent the owner's monthly budget;
+and a killed worker leaves its agent running.
+
 ## 2026-11-23
 
 **Money is no longer an integer of minor units**, at the owner's word. The clause in

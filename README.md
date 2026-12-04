@@ -1,6 +1,6 @@
 # The spec for building every project here
 
-**Version 2026-11-23.** In force for every repo in the org. A repo says which version it
+**Version 2026-12-03.** In force for every repo in the org. A repo says which version it
 follows in its read-first file; where the repo's own docs say nothing, this spec decides, and
 where a read-first file and the spec disagree, the spec decides unless the repo's design doc
 writes the departure beside the rule.
@@ -319,6 +319,10 @@ its reason, its source, and its check.
 | `runtime-measured-claims` | A claim about time, CPU, packets, or power comes from a measurement on the target and carries the number and the date |
 | `runtime-rule-becomes-check` | A rule that must hold every time is a hook, a refusal in the server, a linter, or a check; a prompt file holds only what may bend |
 | `runtime-unattended-run-conditions` | A session runs unattended only with every one of these: a stated done condition, a check it can run itself, a worktree and a branch that it alone may change, a cap on turns and on spend, a person who approves the merge, and its first runs watched |
+| `runtime-state-outside-source-tree` | A program keeps its state (databases, logs, keys, caches, clones, worktrees) under one root that an environment variable names |
+| `runtime-config-from-environment` | Every value that differs between deploys comes from an environment variable or from a settings file that a variable names: a path, an address, a model, a key's location |
+| `runtime-stop-stops-everything` | A process that starts others stops them when it stops |
+| `runtime-agent-runs-in-container` | A run that executes a coding agent, or code that no one has reviewed, runs in a container |
 
 **Standing decisions** (CODE-STANDARDS.md, section 6).
 

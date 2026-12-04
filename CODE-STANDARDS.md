@@ -224,6 +224,68 @@ corrects the wrong assumption at three in the morning. *Source:* Anthropic's bes
 Pocock; Huntley ([docs/07](docs/07-what-the-field-has-found.md)). *Checked by:* the job's file
 in the setup repo's cron folder names each (`bounds`, `rate`). *Not yet checked.*
 
+**runtime-state-outside-source-tree.** A program keeps its state (databases,
+logs, keys, caches, clones, worktrees) under one root that an environment
+variable names. Without the variable it uses the platform's state directory:
+`$XDG_STATE_HOME/<program>` (`~/.local/state/<program>`) on Linux and the
+desk, `/var/lib/<program>` on a server. The source tree holds no state; a test
+writes to a temporary directory it removes.
+*Why:* in a checkout, state follows the working directory, so each worktree
+gets its own empty store. A `git clean -fdx` deletes the store and the key, and
+only `.gitignore` keeps a key out of a commit. Loom has all three today
+(`var/loom.db`, `var/loomwork.key`, `var/worktrees/`).
+*Source:* the Twelve-Factor App, VI; the XDG Base Directory Specification; the
+Filesystem Hierarchy Standard, `/var/lib`.
+*Checked by:* a test that runs the program from a temporary working directory
+and asserts that it wrote nothing outside its state root. *Not yet checked.*
+
+**runtime-config-from-environment.** Every value that differs between deploys
+comes from an environment variable or from a settings file that a variable
+names: a path, an address, a model, a key's location. No default names a
+person's home, a live repository, or another deploy's resources.
+*Why:* on 3 Dec `bin/loom-worker` used the live thread-flow checkout by default
+when `LOOM_REPO` was unset. A worker also inherited the owner's model and OAuth 2.0
+key and spent the owner's monthly budget ("i just wasted my monthly budget",
+the owner, 3 Dec).
+*Source:* the Twelve-Factor App, III; the owner, 3 Dec.
+*Checked by:* the spec's `sanitize.py` refuses a home path in tracked files; a
+test runs the program with an empty environment and asserts that it refuses to
+start, by name, rather than guessing. *Not yet checked.*
+
+**runtime-stop-stops-everything.** A process that starts others stops them when
+it stops. On a stop signal it finishes or abandons its current step within a
+stated time and exits, and no process it started outlives it. A supervisor
+(systemd, launchd, a container runtime) stops the process; a person never hunts
+for it by name.
+*Why:* a killed loom worker leaves its agent running, because the agent runs in
+its own process group and nothing signals it (brief 0033, non-goals). The only
+remedy so far has been killing by name, and on 2 Dec that killed every pi
+process on the desk.
+*Source:* the Twelve-Factor App, IX; the owner ("loom shouldn't own the PIDs").
+*Checked by:* a test that starts the program with a child that ignores the stop
+signal, sends the stop signal, and asserts that no process from the tree remains
+after the stated time. *Not yet checked.*
+
+**runtime-agent-runs-in-container.** A run that executes a coding agent, or code
+that no one has reviewed, runs in a container. The container sees the run's
+worktree and the variables handed to the run, and nothing else: no home
+directory of the desk, no auth file, no other repository. The run pins its image by
+digest, and the desk and the server run the same image. Stopping the run stops
+the container.
+*Why:* this moves "a worker cannot use the owner's credentials" from a
+preflight check (`loom worker check`, an instance check) to a boundary the
+worker cannot cross (the files are not there). It also gives
+`runtime-stop-stops-everything` to every run without code in loom. Loom's
+deployment planned worker containers in its Rust era (`deploy/worker.Dockerfile`);
+the TypeScript port replaced them with a per-run home and a macOS sandbox
+profile (`var/worker.sb`).
+*Source:* the Twelve-Factor App, X; the owner, 3 Dec; loom's
+`test/checks-container` tests ("the image is pinned by digest", "nothing is
+mounted").
+*Checked by:* a test that runs a fake agent in the image and asserts that the
+desk's home, `~/.pi`, and any other repository are absent, and that stopping the
+run leaves no container. *Not yet checked.*
+
 **The bad and the good**, from the flood: the bad asked every address on every network the box
 was on, waited 3 s, and did it again for as long as nothing came (one turn every 24 s, 10 min of
 CPU in 8 min). The good asks only the device's own address, only while it can be there, woken by

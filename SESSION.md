@@ -1,6 +1,6 @@
 # Every session in the org reads this first
 
-Written by `tools/rules.py` from the spec, version 2026-11-23; do not edit it by hand. On the
+Written by `tools/rules.py` from the spec, version 2026-12-03; do not edit it by hand. On the
 owner's desk the folder's read-first file is a copy of it, and in the cloud the session start
 prints it. It stays short on purpose: the rules are in the spec, and this file says where and what every session owes before its first edit.
 
@@ -66,7 +66,7 @@ every lane writes to.
 - Before adding or changing a message, a protocol or an HTTP answer, the protocol rules apply:
   `protocol-message-passing-not-method-calls`, `protocol-schema-first`, `protocol-bounded-sizes`, `protocol-coarse-grained-messages`, `protocol-asynchronous-messages`, `protocol-enum-not-boolean`, `protocol-one-error-shape`, `protocol-minimal-shared-state`, `protocol-no-unimplemented-messages`, `protocol-states-roles-and-trust`, `protocol-single-authority`, `compatibility-deprecation-lifecycle`, `compatibility-definition-and-code-change-together`, `compatibility-open-forms-tolerant-reader`, `compatibility-no-delete-before-deprecation-ends`, `compatibility-experimental-mark`, `http-head-matches-get`, `http-get-head-safe`, `http-put-delete-idempotent`, `http-status-codes-meaningful`, `http-one-error-shape`, `http-departs-from-problem-details`, `http-content-type-and-length`, `http-etag-last-modified`, `http-cache-control-per-kind`, `http-proxy-passes-validators`, `http-capability-in-fragment-or-header`, `secret-separate-credentials-test-and-operation`.
 - Before writing a test, the test rules apply: `test-run-writes-junit-report`, `test-reports-automated-only`, `test-end-to-end-not-proxy`, `test-reports-name-device-by-role`, `test-checks-one-behaviour`, `test-contract-suite-every-implementation`, `test-end-to-end-marked-release-only`, `test-data-builder`, `test-mutation-score`, `test-property-based-and-fuzz`, `test-independent-session-declares-done`, `test-lint-at-commit-full-run-at-merge`, `test-one-command-every-machine`. Before writing a loop, a retry, a queue
-  or anything that waits, the runtime rules apply: `runtime-exponential-backoff`, `runtime-events-over-polling`, `runtime-talks-only-to-own-systems`, `runtime-stated-loop-rate`, `runtime-one-request-in-flight`, `runtime-bounded-resources`, `runtime-measured-claims`, `runtime-rule-becomes-check`, `runtime-unattended-run-conditions`.
+  or anything that waits, the runtime rules apply: `runtime-exponential-backoff`, `runtime-events-over-polling`, `runtime-talks-only-to-own-systems`, `runtime-stated-loop-rate`, `runtime-one-request-in-flight`, `runtime-bounded-resources`, `runtime-measured-claims`, `runtime-rule-becomes-check`, `runtime-unattended-run-conditions`, `runtime-state-outside-source-tree`, `runtime-config-from-environment`, `runtime-stop-stops-everything`, `runtime-agent-runs-in-container`.
 - When someone says something broke, try it as a person does before asking
   (`owner-reproduce-before-asking`). Before saying something worked or broke, look it up in the test
   records. Nothing that worked stops working (`owner-no-regression`).
