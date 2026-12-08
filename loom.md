@@ -13,9 +13,9 @@ orchestrator. The graph may have cycles.
 | weave | a directed graph of looms connected by record type matches |
 | record | a typed payload with a state |
 | envelope | a record wrapped for transport: id, type, producedBy, producedAt |
-| transition | a row in a DFA table: from, event, guard, to, effects, trigger |
-| trigger | what fires a transition: every pass, a condition, or a record arriving |
-| guard | a pure predicate: `(record, params) → error string or pass` |
+| transition | a row in a DFA table: from, event, guard, to, effects. The event is the row's name |
+| entry state | the state an arriving record is placed in, chosen by the upstream that sent it and its type |
+| guard | a pure predicate: `(record, params, now) → error string or pass` |
 | adapter | IO boundary: `apply(effect, params)` |
 
 ## 2. Requirements
@@ -69,16 +69,17 @@ IDs MUST be idempotent.
 
 ### 2.5 Main loop
 
-**`LOOM-trigger`.** Every transition that leads to a state MUST declare
-what fires it, exactly one of: every pass; a condition, a pure predicate
-`(record, now) → bool`, that holds; a record of a named type arriving. The
-catch-all error row declares none. A loom MUST NOT need any other strategy to
-choose which transitions to try.
+**`LOOM-loop`.** One pass MUST: poll upstreams and place each arrived record
+(`LOOM-entry`); then, for each record, try the transitions from its state in
+table order and take the first whose guard passes, applying its effects. A
+record with no passing transition stays where it is; that is not an error. A
+pass MUST take at most one transition per record. A loom MUST NOT need any
+strategy beyond its table to choose which transitions to try.
 
-**`LOOM-loop`.** One pass MUST: poll upstreams; for each record, find the
-transitions from its state whose trigger holds, and for each arrived record,
-the transition its type fires on the record it names; for each, call `walk()`
-and apply effects.
+**`LOOM-entry`.** A loom MUST declare a default entry state, and MAY map an
+upstream, or an upstream and a record type, to another. An arriving record is
+placed in its entry state. If the loom already holds a record with the same
+identity, the arriving record replaces it.
 
 ### 2.6 Weave
 
