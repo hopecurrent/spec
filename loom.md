@@ -16,7 +16,9 @@ orchestrator. The graph may have cycles.
 | transition | a row in a DFA table: from, event, guard, to, effects. The event is the row's name |
 | entry state | the state an arriving record is placed in, chosen by the upstream that sent it and its type |
 | guard | a pure predicate: `(record, params, now) → error string or pass` |
-| adapter | IO boundary: `apply(effect, params)` |
+| step | the one call into the engine: `(arrivals, now) → (produced, an answer per arrival, next wake time)` |
+| host | what calls `step`, does the IO and keeps the records: a binary, a Worker |
+| effect | something a transition asks for, returned from `step` for the host to carry out |
 
 ## 2. Requirements
 
@@ -39,8 +41,9 @@ one guard passes.
 **`LOOM-guard-not`.** The `not(guard)` combinator MUST invert: pass becomes
 an error, an error becomes pass.
 
-**`LOOM-effects`.** After a successful transition, the engine MUST call the
-adapter's `apply()` for each named effect in declaration order.
+**`LOOM-effects`.** A transition MAY name effects. The engine MUST NOT
+perform an effect that reaches outside the loom; it MUST return it from `step`
+as something produced, in declaration order, for the host to carry out.
 
 ### 2.2 Envelope
 
@@ -67,24 +70,58 @@ produced after the timestamp.
 **`LOOM-http-submit`.** `POST /records` MUST ingest an envelope. Duplicate
 IDs MUST be idempotent.
 
-### 2.5 Main loop
+### 2.5 Step
 
-**`LOOM-loop`.** One pass MUST: poll upstreams and place each arrived record
-(`LOOM-entry`); then, for each record, try the transitions out of its state in
-the order they are written and take the first whose guard passes, applying
-its effects. If none passes the record stays where it is, which is not an
-error. A pass MUST NOT fail because two guards pass for the same record. The
-order in which states are written MUST NOT matter; only the order of the
-transitions out of one state does. A
-pass MUST take at most one transition per record. A loom MUST NOT need any
-strategy beyond its table to choose which transitions to try.
+**`LOOM-step`.** The engine MUST offer one call, `step`: given the records
+that arrived and the time now, it returns the records produced, an answer for
+each arrival, and the time at which it next needs to be called. The engine
+MUST NOT do IO and MUST NOT read a clock: polling upstreams, serving
+requests, keeping time and storing records belong to the host
+(`LOOM-host`).
+
+**`LOOM-step-record`.** For one record, a step MUST depend only on the record,
+the time it entered its state, the arrival about it if there is one, and the
+time now. It MUST NOT depend on any other record. The engine MAY ask the
+store for only two things: the record an arrival is about, and the records
+whose wake time has passed.
+
+**`LOOM-ladder`.** For each record it moves, a step MUST try the transitions
+out of the record's state in the order they are written and take the first
+whose guard passes. If none passes the record stays where it is, which is not
+an error. A step MUST NOT fail because two guards pass for the same record.
+The order in which states are written MUST NOT matter; only the order of the
+transitions out of one state does. A step MUST take at most one transition
+per record. A loom MUST NOT need any strategy beyond its table to choose which
+transitions to try.
+
+**`LOOM-timeout`.** A transition MAY be conditioned on how long the record has
+been in its state. The engine MUST record the time a record entered its
+state, and MUST include in the next wake time the earliest moment such a
+transition can open. A state MAY have no such transition; a record MAY stay
+in a state indefinitely. The engine MUST NOT treat any state differently
+because of its name.
+
+**`LOOM-arrival`.** An arrival MUST carry an identity. Stepping the same
+arrival twice MUST leave the same result as stepping it once.
 
 **`LOOM-entry`.** A loom MUST declare a default entry state, and MAY map an
 upstream, or an upstream and a record type, to another. An arriving record is
 placed in its entry state. If the loom already holds a record with the same
 identity, the arriving record replaces it.
 
-### 2.6 Weave
+### 2.6 Host
+
+**`LOOM-host`.** A host calls `step` when a record arrives and when the wake
+time it was last given passes, and stores what `step` returns. A host MUST
+NOT hold loom logic: it MUST NOT choose transitions, evaluate guards or name
+states. A host MAY call `step` more often than needed, and MAY lose a call;
+neither changes where records end up. After a crash a host MUST be able to
+resume from its store alone.
+
+**`LOOM-writer`.** At any moment at most one `step` MUST be writing a given
+record. A loom MAY run in more than one place provided that holds.
+
+### 2.7 Weave
 
 **`LOOM-weave-no-orchestrator`.** Looms MUST discover each other through
 manifests. No central orchestrator.
