@@ -14,8 +14,9 @@ orchestrator. The graph may have cycles.
 | record | a typed payload with a state |
 | envelope | a record wrapped for transport: id, type, producedBy, producedAt |
 | transition | a row in a DFA table: from, event, guard, to, effects. The event is the row's name |
-| entry state | the state an arriving record is placed in, chosen by the upstream that sent it and its type |
-| guard | a pure predicate: `(record, params, now) → error string or pass` |
+| entry state | a state a record may arrive in; the definition names them and the host binds each source and type to one |
+| input | the arriving record, as read for one step by the record it names |
+| guard | a pure predicate: `(record, input, params, now) → error string or pass` |
 | step | the one call into the engine: `(arrivals, now) → (produced, an answer per arrival, next wake time)` |
 | host | what calls `step`, does the IO and keeps the records: a binary, a Worker |
 | effect | something a transition asks for, returned from `step` for the host to carry out |
@@ -101,13 +102,24 @@ transition can open. A state MAY have no such transition; a record MAY stay
 in a state indefinitely. The engine MUST NOT treat any state differently
 because of its name.
 
-**`LOOM-arrival`.** An arrival MUST carry an identity. Stepping the same
-arrival twice MUST leave the same result as stepping it once.
+**`LOOM-arrival`.** An arrival MUST carry an identity. An arrival whose
+identity is already held MUST change nothing: no step is taken and it is
+shown to no record. A record is never changed by a later arrival of the same
+identity.
 
-**`LOOM-entry`.** A loom MUST declare a default entry state, and MAY map an
-upstream, or an upstream and a record type, to another. An arriving record is
-placed in its entry state. If the loom already holds a record with the same
-identity, the arriving record replaces it.
+**`LOOM-entry`.** A definition MUST name the states a record may arrive in.
+The host MUST bind each source of records, and each record type from it, to
+one of them. A definition MUST NOT name an upstream. A record from a source
+with no binding MUST be refused. An arriving record is held under its own
+identity in the state bound for it.
+
+**`LOOM-input`.** A record MAY name one existing record; naming something a
+record produced names that record. When a record arrives, the engine MUST try
+its own ways out, and, if the record it names is held, MUST try that record's
+ways out once with the arriving record as the input. A guard MAY read the
+input. The engine MUST NOT copy any part of one record onto another, MUST NOT
+replace a held record, and MUST NOT keep anything about an input on the
+record it was shown to.
 
 ### 2.6 Host
 
