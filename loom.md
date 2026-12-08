@@ -70,11 +70,12 @@ IDs MUST be idempotent.
 ### 2.5 Main loop
 
 **`LOOM-loop`.** One pass MUST: poll upstreams and place each arrived record
-(`LOOM-entry`); then, for each record, find the transitions from its state whose
-guard passes. Exactly one: take it and apply its effects. None: the record
-stays where it is, which is not an error. More than one: the table is
-ambiguous for that record; take none and report an error naming them. The
-order of rows MUST NOT decide which transition is taken. A
+(`LOOM-entry`); then, for each record, try the transitions out of its state in
+the order they are written and take the first whose guard passes, applying
+its effects. If none passes the record stays where it is, which is not an
+error. A pass MUST NOT fail because two guards pass for the same record. The
+order in which states are written MUST NOT matter; only the order of the
+transitions out of one state does. A
 pass MUST take at most one transition per record. A loom MUST NOT need any
 strategy beyond its table to choose which transitions to try.
 
