@@ -14,7 +14,7 @@ orchestrator.
 | record | a typed payload with a state |
 | envelope | a record wrapped for transport: id, type, producedBy, producedAt |
 | transition | a row in a DFA table: from, event, guard, to, effects |
-| guard | a pure predicate: `(record, params) → refusal string or pass` |
+| guard | a pure predicate: `(record, params) → error string or pass` |
 | decide | pure strategy: `(view, now) → events to try` |
 | adapter | IO boundary: `apply(effect, params)` |
 
@@ -27,17 +27,17 @@ order, matching the first row whose `from` matches the record's state (exact
 or `'*'`) and whose `event` matches the given event (exact or `'*'`).
 
 **`LOOM-guard`.** A guard MUST be a pure function returning `Option<String>`.
-`None` means pass; `Some(reason)` means refuse. A transition with no guard
+`None` means pass; `Some(reason)` means an error. A transition with no guard
 MUST always pass.
 
 **`LOOM-guard-all`.** The `all(...guards)` combinator MUST pass only when
-every guard passes, short-circuiting on the first refusal.
+every guard passes, short-circuiting on the first error.
 
 **`LOOM-guard-any`.** The `any(...guards)` combinator MUST pass when at least
 one guard passes.
 
 **`LOOM-guard-not`.** The `not(guard)` combinator MUST invert: pass becomes
-refusal, refusal becomes pass.
+an error, an error becomes pass.
 
 **`LOOM-effects`.** After a successful transition, the engine MUST call the
 adapter's `apply()` for each named effect in declaration order.
