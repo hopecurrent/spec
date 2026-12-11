@@ -1,6 +1,6 @@
 # Every session in the org reads this first
 
-Written by `tools/rules.py` from the spec, version 2026-12-03; do not edit it by hand. On the
+Written by `tools/rules.py` from the spec, version 2026-12-10; do not edit it by hand. On the
 owner's desk the folder's read-first file is a copy of it, and in the cloud the session start
 prints it. It stays short on purpose: the rules are in the spec, and this file says where and what every session owes before its first edit.
 
@@ -96,4 +96,4 @@ Use words with one meaning where they stand, and never a project's word in anoth
 (`doc-normalized-term-list`, `GLOSSARY.md`). Restate the owner's words in standard
 terms, not as quotations (`doc-restates-owner-in-standard-terms`); never adopt them as a name (`decided-standard-term-names`).
 Write whole sentences. Call the owner "the owner", never by name. Before writing or changing a
-doc, the doc rules apply: `doc-restates-owner-in-standard-terms`, `doc-gender-neutral-pronouns`, `doc-controlled-vocabulary`, `doc-normalized-term-list`, `doc-standard-terminology`, `doc-plain-language`, `doc-positive-statements`, `doc-explainer-and-arc42`, `doc-arc42-questions-before-design-change`, `doc-claims-are-whole-sentences`, `doc-pronoun-has-antecedent`, `doc-subject-near-verb`, `doc-parallel-items-as-list`, `doc-rule-form-do-x-because-y`, `doc-dated-record-per-study`, `doc-single-source-of-truth`, `doc-newer-supersedes-and-says-so`, `doc-measured-claims-with-date`, `doc-states-audience`, `doc-kind-fixes-sections`, `doc-specification-holds-only-behaviour`, `doc-requirement-has-stable-id`, `doc-security-claim-names-attacker`, `doc-architecture-decision-record`, `doc-gherkin-scenarios`.
+doc, the doc rules apply: `doc-restates-owner-in-standard-terms`, `doc-gender-neutral-pronouns`, `doc-controlled-vocabulary`, `doc-normalized-term-list`, `doc-standard-terminology`, `doc-plain-language`, `doc-positive-statements`, `doc-explainer-and-arc42`, `doc-arc42-questions-before-design-change`, `doc-claims-are-whole-sentences`, `doc-pronoun-has-antecedent`, `doc-subject-near-verb`, `doc-parallel-items-as-list`, `doc-rule-form-do-x-because-y`, `doc-dated-record-per-study`, `doc-single-source-of-truth`, `doc-newer-supersedes-and-says-so`, `doc-measured-claims-with-date`, `doc-states-audience`, `doc-kind-fixes-sections`, `doc-specification-holds-only-behaviour`, `doc-requirement-has-stable-id`, `doc-requirement-well-formed`, `doc-requirement-ears-patterns`, `doc-requirement-weak-phrases`, `doc-security-claim-names-attacker`, `doc-architecture-decision-record`, `doc-gherkin-scenarios`.

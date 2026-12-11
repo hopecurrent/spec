@@ -149,8 +149,9 @@ understands it the first time, and can use it. Where no other `doc-` rule decide
 sentences or layout, the US Federal Plain Language Guidelines decide (March 2011, revision 1 of May
 2011; in the public domain; last checked Nov 11, 2026). *Why:* a reader who understands a doc on the
 first reading acts on it correctly, and plain language is the published standard for writing that
-way. *Source:* the owner, Nov 11; the Federal Plain Language Guidelines,
-<https://digital.gov/resources/federal-plain-language-guidelines>; docs/09. *Bad:* "Utilization of
+way. *Source:* the owner, Nov 11; the Federal Plain Language Guidelines, free from the US
+government at <https://digital.gov/guides/plain-language> (the address the 2011 edition's old
+links now lead to; checked Dec 10, 2026); docs/09. *Bad:* "Utilization of
 the aforementioned mechanism facilitates remediation of synchronization anomalies." *Good:* "The
 lock stops two writers from changing the file at once." *Checked by:* review. *Not yet checked.*
 
@@ -212,7 +213,9 @@ could replay, expires." *Good:* "The key expires. A host that kept a copy could 
 **doc-parallel-items-as-list.** Parallel items go in a real list, with each item a whole sentence. A
 chain of reasoning stays in sentences, with its connecting words. *Why:* lists help readers find
 things, and they hide the links between ideas. *Source:* Google's short-sentences lesson; the
-Columbia accident report, chapter 7. *Bad:* "It has three costs: work grows; a backup needs the
+Columbia accident report, chapter 7; the Federal Plain Language Guidelines, "Write short
+sentences" and "Use lists for easy scanning" (<https://digital.gov/guides/plain-language>,
+checked Dec 10, 2026). *Bad:* "It has three costs: work grows; a backup needs the
 newest file; old keys fail." *Good:* a list of three whole sentences. *Checked by:* a flag on two or
 more semicolons in a sentence, and on sentences over 25 words. These are flags for a person, and
 never a failure. *Not yet checked.*
@@ -318,14 +321,86 @@ store. `store.one-writer`: The store MUST refuse a second writer while a first h
 heading for its history, its reasons, its questions, or what is not verified. *Not yet checked.*
 
 **doc-requirement-has-stable-id.** In a specification or a rule, each requirement stands alone and has a stable
-id. It names who must act, under what condition, and what they must do. MUST, MUST NOT, and
-SHOULD in capitals appear only in requirements. A label marks everything else as informative. An
-id is never reused for a changed meaning. *Why:* a tool can report a stable id, and a test can
-name one. *Source:* Vulkan's style guide; RFC 2119 and RFC 8174; Mark Nottingham on reading
+id. It names who must act, under what condition, and what they must do. MUST, MUST NOT,
+SHOULD, SHOULD NOT and MAY in capitals appear only in requirements, with the meanings BCP 14
+gives them; in lower case these words carry their ordinary English meaning. A label marks
+everything else as informative. An id is never reused for a changed meaning. *Why:* a tool can
+report a stable id, and a test can name one. *Source:* Vulkan's style guide; BCP 14, which is RFC
+2119, "Key words for use in RFCs to Indicate Requirement Levels" (Bradner, March 1997), and RFC
+8174, "Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words" (Leiba, May 2017), both free
+at <https://www.rfc-editor.org/info/bcp14> (checked Dec 10, 2026); Mark Nottingham on reading
 RFCs. *Bad:* "A key made for one job is refused." *Good:* "`keys.one-role`: The key store MUST
 refuse a request to use a key for any role but the one it was made for." *Checked by:* a check
 that every id is unique and appears in a test record, as Vulkan compares its spec, code, and
 tests. *Not yet checked.*
+
+**doc-requirement-well-formed.** A requirement in a specification, a rule or an issue a session
+will build is unambiguous, complete, singular and verifiable. Unambiguous means it has one
+reading. Complete means it states everything a builder needs and leaves no part to be decided
+later. Singular means it asks for one thing; a requirement that asks for two becomes two, each
+with its own id. Verifiable means a test, an inspection or a measurement can show that the built
+part meets it, so it gives a number and its unit where a vague word would stand. *Why:* a builder,
+a session and a test each read a requirement once and act on it. A second reading, a missing
+part, two asks joined by "and", or a claim no test can decide each lets the part that is built
+differ from the part that was asked for, and a requirement no test can decide has no test to
+trace to (`design-requirement-traceability`). *Source:* ISO/IEC/IEEE 29148:2018, *Systems and
+software engineering — Life cycle processes — Requirements engineering*, second edition
+(November 2018), its characteristics of an individual requirement, sold by ISO
+(<https://www.iso.org/standard/72089.html>) and by IEEE
+(<https://standards.ieee.org/ieee/29148/6937/>); INCOSE, *Guide to Writing Requirements*,
+version 4 (INCOSE-TP-2010-006-04, July 2023), sold in the INCOSE store and free to INCOSE
+members, with a free summary sheet; both restated here in the org's words; the owner, Dec 10.
+*Bad:* "The sync SHOULD be fast and MUST handle errors appropriately." *Good:* "`sync.send`:
+When the phone regains a network connection, the sync service MUST send every queued change
+within 5 seconds." *Checked by:* review, against the four characteristics; Vale's
+`HopeCurrent.WeakPhrases` flags the vague words (`doc-requirement-weak-phrases`). *Not yet
+checked* for singular and verifiable.
+
+**doc-requirement-ears-patterns.** A requirement in a specification or an issue a session will
+build takes one of the five EARS patterns, with a BCP 14 keyword where EARS writes "shall". The
+patterns are ubiquitous (`The <system> MUST <response>.`), event-driven (`When <trigger>, the
+<system> MUST <response>.`), state-driven (`While <state>, the <system> MUST <response>.`),
+unwanted behaviour (`If <unwanted condition>, then the <system> MUST <response>.`), and optional
+feature (`Where <feature is included>, the <system> MUST <response>.`). MUST NOT, SHOULD, SHOULD
+NOT or MAY take the place of MUST where the requirement's level calls for it
+(`doc-requirement-has-stable-id`). A rule in this spec keeps the form
+`doc-rule-form-do-x-because-y` asks for, and takes no EARS pattern. *Why:* a fixed pattern makes
+a requirement name its actor, its trigger or state, and its response, so a reader and a test find
+the same three parts, and a check can find a requirement that lacks one. The org writes the
+keywords of BCP 14, so the patterns use MUST where EARS uses "shall". *Source:* Mavin, Wilkinson,
+Harwood and Novak, "Easy Approach to Requirements Syntax (EARS)", 17th IEEE International
+Requirements Engineering Conference (RE '09), August 2009, pages 317 to 322,
+doi:10.1109/RE.2009.9, in IEEE Xplore; Alistair Mavin's guide to EARS, free at
+<https://alistairmavin.com/ears/> (checked Dec 10, 2026); the owner, Dec 10, who on Nov 21 had
+struck a narrower EARS rule (docs/12). *Bad:* "Errors from the server are retried." *Good:*
+"`sync.retry`: If the server answers a send with an error, then the sync service MUST send the
+change again after 30 seconds." *Checked by:* review; a check that each requirement opens with
+"When", "While", "If", "Where" or "The" and carries one BCP 14 keyword is the smallest check.
+*Not yet checked.*
+
+**doc-requirement-weak-phrases.** A requirement leaves out weak phrases, options and incompletes,
+and states the measure, the choice or the missing part in their place. The org's list, after the
+categories of NASA's Automated Requirement Measurement (ARM) tool, has three parts. The weak
+phrases are adequate, as appropriate, as applicable, as a minimum, be able to, be capable of,
+capability of, capability to, easy, effective, if practical, normal, provide for and timely, with
+the org's own additions and/or, as needed, etc., if possible, sufficient and user-friendly. The
+options are can and optionally; ARM also counts "may", and the org leaves it out, because MAY in
+capitals is a BCP 14 keyword (`doc-requirement-has-stable-id`). The incompletes are TBD, TBC, TBE,
+TBR, TBS, not defined, not determined and but not limited to. *Why:* each of these words leaves
+the reader to decide how much, which one, or what is missing, and a requirement that a session
+must decide for itself is not yet a requirement. ARM counted these words in NASA's requirement
+documents because they mark a requirement that needs another pass. *Source:* Wilson, Rosenberg and Hyatt, "Automated Analysis of Requirement Specifications",
+Proceedings of the 19th International Conference on Software Engineering (ICSE '97), ACM, 1997,
+pages 161 to 171, doi:10.1145/253228.253258, in the ACM Digital Library; Wilson, "Writing
+Effective Requirements Specifications", Software Technology Conference, April 1997, for ARM's
+weak phrases and options; Rosenberg, Hyatt, Hammer, Huffman and Wilson, "Testing, Requirements,
+and Metrics" (1998), which describes ARM, free on NASA's technical reports server at <https://ntrs.nasa.gov/citations/19990095055>
+(checked Dec 10, 2026); the owner, Dec 10. *Bad:* "The log viewer MUST load in a timely manner
+and show errors, warnings, etc." *Good:* "`log.load`: When the person opens the log viewer, the
+viewer MUST show the newest 200 lines within 1 second." *Checked by:* Vale's
+`HopeCurrent.WeakPhrases` rule (`vale/`), a suggestion for a person to read, which flags every
+item on the list but "can". "Can" is too common in other prose for a check, so review finds it.
+*Not yet checked* in every repo.
 
 **doc-security-claim-names-attacker.** A doc that makes a security claim names the attacker first. It then lists what the
 system protects and under which conditions, and what it leaves unprotected and why. *Why:* a
