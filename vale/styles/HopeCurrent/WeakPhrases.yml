@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: LicenseRef-Proprietary
+# doc-requirement-weak-phrases: the weak phrases, options and incompletes a requirement leaves
+# out, in the org's own list after NASA's ARM tool (Wilson, Rosenberg and Hyatt, ICSE '97).
+# A flag for a person to read. "can" is on the rule's list and left out here: it is too
+# common in other prose. "may" is left out of both: MAY is a BCP 14 keyword.
+description: "The spec's rule doc-requirement-weak-phrases (spec/WORKING.md): a requirement states the measure, the choice or the missing part."
+link: https://ntrs.nasa.gov/citations/19990095055
+extends: existence
+message: "doc-requirement-weak-phrases: '%s' leaves the reader to decide. In a requirement, state the measure, the choice or the missing part."
+level: suggestion
+ignorecase: true
+tokens:
+  - adequate
+  - as appropriate
+  - as applicable
+  - as a minimum
+  - be able to
+  - be capable of
+  - capability (?:of|to)
+  - easy
+  - effective
+  - if practical
+  - normal
+  - provide for
+  - timely
+  - and/or
+  - as needed
+  - etc
+  - if possible
+  - sufficient
+  - user-friendly
+  - optionally
+  - TBD
+  - TBC
+  - TBE
+  - TBR
+  - TBS
+  - not defined
+  - not determined
+  - but not limited to

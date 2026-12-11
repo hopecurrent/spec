@@ -2,6 +2,30 @@
 
 One line per version: the date that names it, what changed, and why. The newest is first.
 
+## 2026-12-10
+
+**The published standards behind the checks on a requirement are in the spec**, at the owner's
+word. An issue is checked before a coding agent takes it, and the spec now names the standard
+behind each check, in WORKING.md, section 3:
+
+- `doc-requirement-has-stable-id` adds SHOULD NOT and MAY to its keywords, says that only the
+  capitalised words carry BCP 14's meaning, and cites RFC 2119 and RFC 8174 with their titles,
+  dates and address.
+- A new rule, `doc-requirement-well-formed`, asks that a requirement be unambiguous, complete,
+  singular and verifiable, from ISO/IEC/IEEE 29148:2018 and the INCOSE Guide to Writing
+  Requirements, restated in the org's words.
+- A new rule, `doc-requirement-ears-patterns`, puts a requirement in a specification or an issue
+  in one of EARS's five patterns, with MUST where EARS writes "shall". The owner had struck a
+  narrower EARS rule on Nov 21 (docs/12), and this rule is the owner's newer word.
+- A new rule, `doc-requirement-weak-phrases`, lists the weak phrases, options and incompletes a
+  requirement leaves out, after NASA's ARM tool, and a new Vale rule,
+  `HopeCurrent.WeakPhrases`, flags them as suggestions.
+- `doc-plain-language` and `doc-parallel-items-as-list` cite the Federal Plain Language
+  Guidelines at their current address, <https://digital.gov/guides/plain-language>; the old
+  address now leads to a topic page. The two Vale rules that linked the old address link the new one.
+
+Why: the owner, Dec 10, asked to add the standards behind these checks to the spec.
+
 ## 2026-12-03
 
 **An approved issue is the only approval an unattended run needs**, at the owner's word.

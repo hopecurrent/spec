@@ -1,6 +1,6 @@
 # The spec for building every project here
 
-**Version 2026-12-03.** In force for every repo in the org. A repo says which version it
+**Version 2026-12-10.** In force for every repo in the org. A repo says which version it
 follows in its read-first file; where the repo's own docs say nothing, this spec decides, and
 where a read-first file and the spec disagree, the spec decides unless the repo's design doc
 writes the departure beside the rule.
@@ -132,6 +132,9 @@ its reason, its source, and its check.
 | `doc-kind-fixes-sections` | A doc is one kind from the table below and has that kind's sections, in order |
 | `doc-specification-holds-only-behaviour` | A specification says what one thing is and does, and holds nothing else |
 | `doc-requirement-has-stable-id` | In a specification or a rule, each requirement stands alone and has a stable id |
+| `doc-requirement-well-formed` | A requirement in a specification, a rule or an issue a session will build is unambiguous, complete, singular and verifiable |
+| `doc-requirement-ears-patterns` | A requirement in a specification or an issue a session will build takes one of the five EARS patterns, with a BCP 14 keyword where EARS writes "shall" |
+| `doc-requirement-weak-phrases` | A requirement leaves out weak phrases, options and incompletes, and states the measure, the choice or the missing part in their place |
 | `doc-security-claim-names-attacker` | A doc that makes a security claim names the attacker first |
 | `doc-architecture-decision-record` | A decision study lists the options considered, gives the reason for each one it rejected, and keeps numbered issues that each carry the mark OPEN or RESOLVED |
 | `doc-gherkin-scenarios` | The made-up situations a program is tested against (an allowed action, one to ask about, one never allowed, someone talking the program round) are written once, as scenarios in Gherkin's shape (given, when, then) |
