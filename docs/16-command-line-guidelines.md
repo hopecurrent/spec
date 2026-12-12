@@ -5,8 +5,8 @@ subcommand to a program in the org. After reading, the reader knows which publis
 rules restate, what each guide says, where the guides disagree, and what the rules leave out.
 
 **Status.** Applied the same day as version 2026-12-12 (CHANGES.md). Section 7 of PROTOCOLS.md
-holds the fifteen rules. The owner asked for the study and for the rules in one request and has
-not yet read either. Each rule applies now and waits for the owner's review.
+holds the fifteen rules. The owner asked for the rules to go into the spec, and then for the merge, both on Dec 12, so
+the rules stand (README.md, "How the spec changes").
 
 ## What the owner asked
 
@@ -121,11 +121,9 @@ A guide says each of these and no rule does, since no program in the org has nee
 
 ## Questions for the owner
 
-1. OPEN. Do the fifteen rules stand?
-   1. The rules stand.
-   2. The rules stand, with changes the owner names.
-   3. The rules become a proposal until the owner has read them.
-2. OPEN. stol breaks `command-line-no-catch-all-subcommand` today: `stol <weave>` serves a weave
-   with no subcommand. Which holds?
-   1. stol gains a subcommand that serves, and stol deprecates the bare form.
-   2. stol writes the departure beside the rule and keeps the bare form.
+1. RESOLVED. Do the fifteen rules stand? The rules stand: the owner asked a session to add them
+   and to merge them, Dec 12. The session should not have asked.
+2. RESOLVED. stol breaks `command-line-no-catch-all-subcommand` today: `stol <weave>` serves a
+   weave with no subcommand. stol writes no departure, so the spec decides (README.md, "How a
+   repo follows the spec"): stol gains a subcommand that serves, and deprecates the bare form
+   with a warning first (`compatibility-deprecation-lifecycle`). stol's plan holds the item.
