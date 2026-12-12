@@ -46,6 +46,7 @@ FAMILIES = (
     ("compatibility", "Changing a protocol", "PROTOCOLS.md, section 3"),
     ("http", "HTTP", "PROTOCOLS.md, section 4"),
     ("secret", "Secrets", "PROTOCOLS.md, section 6"),
+    ("command-line", "A command line", "PROTOCOLS.md, section 7"),
     ("accessibility", "How the owner uses a program", "INTERFACE.md, sections 3 and 5"),
 )
 
@@ -138,7 +139,7 @@ def session_file(found: list[tuple[str, str, str]], spec_version: str) -> str:
 
     a_ids, v_ids, k_ids = named("account"), named("screen"), named("decided")
     d_ids, u_ids, i_ids = named("design"), named("user"), named("accessibility")
-    protocol_ids, t_ids, r_ids = named("protocol", "compatibility", "http", "secret"), named("test"), named("runtime")
+    protocol_ids, t_ids, r_ids = named("protocol", "compatibility", "http", "secret", "command-line"), named("test"), named("runtime")
     o_ids, m_ids, l_ids, w_ids = named("owner"), named("maintain"), named("work-item"), named("doc")
     g_ids, c_ids, py_ids, rs_ids = named("git"), named("style"), named("py"), named("rs")
     text = f"""# Every session in the org reads this first
@@ -159,8 +160,8 @@ the rule. A repo's read-first file holds only what is that repo's own.
 Read, in order: this file; the repo's read-first file and its `LANES.md`; then, for the lane
 taken, its doc and, in the repo's design doc, the rules of its topic, and the rows of the parts
 it changes; in the spec, the file for the lane's topic: `DESIGN.md` for a part or a
-screen, `INTERFACE.md` for anything the owner uses, `PROTOCOLS.md` for a message or an HTTP
-answer, `CODE-STANDARDS.md` for code; the spec's `README.md` before changing a rule or when a
+screen, `INTERFACE.md` for anything the owner uses, `PROTOCOLS.md` for a message, an HTTP
+answer or a command line, `CODE-STANDARDS.md` for code; the spec's `README.md` before changing a rule or when a
 rule is in doubt. On a desk, run the org's scheduled-jobs check first and tell the owner whatever it prints
 (`maintain-check-runs-first`). A lane's record goes in a dated section of its own doc, never in a log
 every lane writes to.
@@ -206,7 +207,7 @@ every lane writes to.
   the system's edge; the part and its responsibility; how the parts run together; where it runs;
   the decision and the options rejected; the quality goal and the scenario that tests it; the
   risk it adds. A section the design doc lacks is added by the change that needs it.
-- Before adding or changing a message, a protocol or an HTTP answer, the protocol rules apply:
+- Before adding or changing a message, a protocol, an HTTP answer or a command line, the protocol rules apply:
   {protocol_ids}.
 - Before writing a test, the test rules apply: {t_ids}. Before writing a loop, a retry, a queue
   or anything that waits, the runtime rules apply: {r_ids}.

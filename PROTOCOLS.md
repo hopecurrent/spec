@@ -262,8 +262,9 @@ code like any other, checked the same way.
 The first rule of a family the spec did not have, the owner's (Nov 4: "that's probably the one
 that I want to see first"). http-capability-in-fragment-or-header, in section 4, says where a secret goes on the wire; a general
 rule about where secrets live comes after this one (README.md, "Named, not yet written").
-Whether a secret may be a command-line argument to another program (bandit, rule 8) sits under
-that general rule once the spec writes it.
+A program never reads a secret from its own command line (`command-line-no-secret-in-an-argument`,
+section 7); whether it may hand one to another program as an argument (bandit, rule 8) sits
+under that general rule once the spec writes it.
 
 **secret-separate-credentials-test-and-operation.** Testing and maintenance use a credential set wholly separate from
 operation's. A key, a token, an account, or a password that a test, a check, a hook, or a
@@ -273,3 +274,149 @@ most often, on the cheapest backend, should hold the least. *Source:* the owner,
 ("testing, maintenance, is a completely different credential set than operation"). *Checked by:*
 a check that the names and the values of the credentials in test and maintenance configuration
 appear nowhere in operation's, and the reverse, *proposal*. *Not yet checked.*
+
+## 7. A command line
+
+A program's command line is a protocol: a person, a script and a session each call it, and each
+reads what it prints. The rules restate the Command Line Interface Guidelines
+([clig.dev](https://clig.dev/)), Heroku's [style guide for its command-line
+tool](https://devcenter.heroku.com/articles/cli-style-guide), the manual of GitHub's [`gh
+api`](https://cli.github.com/manual/gh_api) and, where the newer guides keep an older
+convention, POSIX's [Utility
+Conventions](https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap12.html). The
+sources are the authority, and each rule links its source. Where the guides for web tools and
+the Unix tradition differ, the rules take the guides for web tools (the owner, Dec 12).
+[docs/16](docs/16-command-line-guidelines.md) is the study: what each source says, and what the
+rules leave out.
+
+**command-line-output-to-stdout-messages-to-stderr.** A command prints its result on standard
+output, and everything else on standard error: an error, a warning, a line of progress. *Why:* a caller that pipes or parses the output gets only the output, and a
+person still sees the messages. *Source:* [clig.dev, "The Basics"](https://clig.dev/#the-basics)
+("Send output to `stdout`", "Send messaging to `stderr`"); [Heroku,
+"Stdout/Stderr"](https://devcenter.heroku.com/articles/cli-style-guide#stdout-stderr). *Checked
+by:* a test through the binary that reads each stream alone, when the command succeeds and when
+it fails. *Not yet checked.*
+
+**command-line-exit-status-says-what-happened.** A command exits 0 when it succeeded and
+non-zero when it failed, and its help states each non-zero status it uses and the failure
+that status means. A program uses few: one status for each failure a caller would handle
+differently. *Why:* a script and a session branch on the status before they read a word.
+*Source:* [clig.dev, "The Basics"](https://clig.dev/#the-basics) ("Return zero exit code on
+success, non-zero on failure", "Map the non-zero exit codes to the most important failure
+modes"). *Checked by:* a test through the binary for each status the help states. *Not yet
+checked.*
+
+**command-line-machine-output-is-json.** Output a program reads is JSON. A command that prints
+for a person prints the same facts as JSON under `--json`, and a command whose output is
+already JSON needs no flag. *Why:* a caller parses JSON with the tool it already
+has, and text laid out for a person changes whenever the layout does. *Source:* [clig.dev,
+"Output"](https://clig.dev/#output) ("Display output as formatted JSON if `--json` is passed");
+[Heroku, "Human-readable output vs machine-readable
+output"](https://devcenter.heroku.com/articles/cli-style-guide#human-readable-output-vs-machine-readable-output).
+*Checked by:* a test that parses the output of each command as JSON. *Not yet checked.*
+
+**command-line-flags-over-arguments.** A command takes at most one kind of positional argument,
+the thing it acts on, and takes everything else as a named flag. *Why:* a flag says what its
+value is, a reader of a script need not know the order, and a later version can add a flag without
+breaking a call already written. *Source:* [clig.dev, "Arguments and
+flags"](https://clig.dev/#arguments-and-flags) ("Prefer flags to args"); [Heroku,
+"Flags"](https://devcenter.heroku.com/articles/cli-style-guide#flags) ("Flags are preferred to
+args"). *Checked by:* review of the command's usage line. *Not yet checked.*
+
+**command-line-standard-flag-names.** Every flag has a full-length name, and a flag that does
+what a standard flag does takes the standard name: `--help`, `--version`, `--json`, `--output`,
+`--quiet`, `--force`, `--dry-run`, `--no-input`. A one-letter form is only for a flag used often.
+*Why:* a full name reads in a script, and a caller guesses a standard name right the first time.
+*Source:* [clig.dev, "Arguments and flags"](https://clig.dev/#arguments-and-flags) ("Have
+full-length versions of all flags", "Use standard names for flags, if there is a standard").
+*Checked by:* review of the help against clig.dev's list. *Not yet checked.*
+
+**command-line-dash-means-standard-input.** Where a flag or an argument names a file to read,
+the name `-` means standard input, and where it names a file to write, `-` means standard
+output. A command that expects its input on standard input and finds a terminal there prints its
+help, then exits. *Why:* one command's output becomes the next one's input with no temporary
+file, and a command that waits in silence for typing looks broken. *Source:* [clig.dev,
+"Arguments and flags"](https://clig.dev/#arguments-and-flags) ("If input or output is a file,
+support `-`") and ["Help"](https://clig.dev/#help); [POSIX.1-2024, Utility Syntax Guidelines,
+guideline 13](https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap12.html); [`gh
+api`, `--input`](https://cli.github.com/manual/gh_api). *Checked by:* a test that pipes the
+input in. *Not yet checked.*
+
+**command-line-subcommands-in-one-order.** A program's subcommands follow one order, a verb
+alone, or a noun and then a verb, and never a mix; the same flag has the same name and the same
+meaning in every subcommand; no two subcommands have names a caller could take for each other.
+*Why:* a caller who knows one subcommand can write the next one without the help. *Source:*
+[clig.dev, "Subcommands"](https://clig.dev/#subcommands) ("Be consistent across subcommands",
+"Don't have ambiguous or similarly-named commands"). *Checked by:* review of the program's help.
+*Not yet checked.*
+
+**command-line-no-catch-all-subcommand.** Every action of a program that has subcommands has a
+subcommand of its own, and the program never takes a first argument that is no subcommand as the
+argument of a default action. A subcommand is never matched by a shorter form of its name, only
+by an alias the help states. *Why:* once any word may be an argument, a new subcommand breaks
+every call that used that word; clig.dev's example is that the program can never add a
+subcommand named `echo`. *Source:* [clig.dev, "Future-proofing"](https://clig.dev/#future-proofing)
+("Don't have a catch-all subcommand", "Don't allow arbitrary abbreviations of subcommands").
+*Checked by:* a test that the program refuses an unknown first argument with the usage status. *Not yet
+checked.*
+
+**command-line-mirrors-the-http-interface.** A command that makes one request to an HTTP
+interface takes the request's method as its name, takes the resource as the interface names it,
+and prints the reply's body unchanged. The command adds no word of its own for a thing the
+interface already names. *Why:* whoever knows the interface knows the command, and the reply's
+documentation is the output's. *Source:* [`gh api`](https://cli.github.com/manual/gh_api)
+("Makes an authenticated HTTP request to the GitHub API and prints the response");
+`doc-controlled-vocabulary`. *Checked by:* a test that compares the command's output with the
+reply to the same request. *Not yet checked.*
+
+**command-line-no-prompt-without-a-terminal.** A command asks a question only when its standard
+input is a terminal, and every question it can ask has a flag that answers it, so no call needs
+a person. With `--no-input` it asks nothing and fails where it would have asked. *Why:* a script
+and a session cannot answer a prompt, and the owner does not type
+(`accessibility-no-commands-or-files-for-owner`). *Source:* [clig.dev,
+"Interactivity"](https://clig.dev/#interactivity) ("Only use prompts or interactive elements if
+`stdin` is an interactive terminal"); [Heroku,
+"Prompting"](https://devcenter.heroku.com/articles/cli-style-guide#prompting). *Checked by:* a
+test that runs each command with standard input closed. *Not yet checked.*
+
+**command-line-no-secret-in-an-argument.** A command never reads a secret from a flag or an
+argument. It reads a secret from a file a flag names, from standard input, or from the variable
+the settings name (`runtime-config-from-environment`). *Why:* the process list shows an argument
+to every user of the machine, and the shell's history keeps it. *Source:* [clig.dev,
+"Arguments and flags"](https://clig.dev/#arguments-and-flags) ("Do not read secrets directly
+from flags"). clig.dev also asks that no secret come from an environment variable; the spec
+departs there, since `runtime-config-from-environment` puts a key's location in one. *Checked
+by:* review of the help for a flag that takes a secret. *Not yet checked.*
+
+**command-line-flag-over-variable-over-file.** Where one setting can come from more than one
+place, a flag stands over an environment variable, a variable over the project's settings file,
+and that file over the user's. A variable's name is uppercase letters, digits and underscores,
+and starts with the program's name. *Why:* the place nearest the call is the one the caller
+meant, and a caller can always override what a file says for one call. *Source:* [clig.dev,
+"Configuration"](https://clig.dev/#configuration) ("Apply configuration parameters in order of
+precedence") and ["Environment variables"](https://clig.dev/#environment-variables). *Checked
+by:* a test that sets one setting in two places. *Not yet checked.*
+
+**command-line-help-leads-with-an-example.** A program and each of its subcommands prints its
+help for `-h` and for `--help`, whatever else is on the line, and exits 0. The help says in one
+line what the command does, shows one or two whole calls first, then each flag, and the statuses
+it exits with. *Why:* a person and a session both copy an example before they read a
+description. *Source:* [clig.dev, "Help"](https://clig.dev/#help) ("Display help when passed `-h`
+or `--help` flags", "Lead with examples"). *Checked by:* a test that asks each subcommand for
+`--help`. *Not yet checked.*
+
+**command-line-network-call-has-a-timeout.** A command that asks something over a network gives
+up after a stated time, which a flag can change, and when it fails it says where it asked.
+*Why:* a command that hangs for ever stops the script or the session that called it, and an
+error with no address gives the caller nothing to act on. *Source:* [clig.dev,
+"Robustness"](https://clig.dev/#robustness) ("Make things time out"). *Checked by:* a test with
+a fake on the far side that never answers. *Not yet checked.*
+
+**command-line-changes-are-additive.** A program's subcommands, flags, variables, exit statuses
+and JSON output are an interface, and a change to any of them follows the `compatibility-`
+rules: add, do not change; deprecate with a warning before removing. Output laid out for a
+person may change freely. *Why:* a script written against a command line breaks without telling
+anyone, and a session's step does too. *Source:* [clig.dev,
+"Future-proofing"](https://clig.dev/#future-proofing) ("Keep changes additive where you can",
+"Changing output for humans is usually OK"). *Checked by:* `compatibility-deprecation-lifecycle`;
+a test of the help's text kept beside the code. *Not yet checked.*
