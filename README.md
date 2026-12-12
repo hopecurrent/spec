@@ -1,6 +1,6 @@
 # The spec for building every project here
 
-**Version 2026-12-10.** In force for every repo in the org. A repo says which version it
+**Version 2026-12-12.** In force for every repo in the org. A repo says which version it
 follows in its read-first file; where the repo's own docs say nothing, this spec decides, and
 where a read-first file and the spec disagree, the spec decides unless the repo's design doc
 writes the departure beside the rule.
@@ -53,6 +53,10 @@ below are the rules in full, and each rule here links to them by its id.
   check, a cap and a person who approves the merge.
 - **The code follows Google's style guide for its language**; one lint script enforces it.
 - **Every part follows HTTP's rules; REST is a choice**, said, and justified.
+- **A command line is a protocol.** A result goes to standard output and messages to
+  standard error; the exit status says what happened; a program reads JSON; flags over
+  positional arguments; every action has a subcommand; no prompt without a terminal; no secret
+  in an argument (the `command-line-` rules).
 - **If it worked, there is a record** from a test that ran itself, kept outside the tree. No
   record, nobody knows.
 - **A test makes one claim and knows its answer.** Every case starts fresh; one suite runs
@@ -77,7 +81,7 @@ below are the rules in full, and each rule here links to them by its id.
 | [WORKING.md](WORKING.md) | how the org works: the owner and a session, words, docs, the loops, what the work stands on, tests and their records, commits and the git server, actions with an account |
 | [DESIGN.md](DESIGN.md) | how to build a system: eleven principles, the named pattern behind every part and the catalogue of patterns in use, anyone a program serves, how a screen looks |
 | [CODE-STANDARDS.md](CODE-STANDARDS.md) | Google's style guides by language and the tools that hold them, the Python and Rust rules that shape interfaces, the ruff selection, the runtime rules, the standing decisions |
-| [PROTOCOLS.md](PROTOCOLS.md) | how parts talk: designing a protocol, changing one, HTTP's rules and REST, the kinds of check, secrets |
+| [PROTOCOLS.md](PROTOCOLS.md) | how parts talk: designing a protocol, changing one, HTTP's rules and REST, the kinds of check, secrets, a command line |
 | [INTERFACE.md](INTERFACE.md) | how the owner uses a program: voice first, broad strokes, the platform's accessibility, the platform guidelines with the day each was last checked |
 | [GLOSSARY.md](GLOSSARY.md) | the org's words, one meaning each, and the retired senses a check refuses |
 | [CHANGES.md](CHANGES.md) | one entry per version: what changed and why |
@@ -400,6 +404,26 @@ its reason, its source, and its check.
 |---|---|
 | `secret-separate-credentials-test-and-operation` | Testing and maintenance use a credential set wholly separate from operation's |
 
+**A command line** (PROTOCOLS.md, section 7).
+
+| id | rule |
+|---|---|
+| `command-line-output-to-stdout-messages-to-stderr` | A command prints its result on standard output, and everything else on standard error: an error, a warning, a line of progress |
+| `command-line-exit-status-says-what-happened` | A command exits 0 when it succeeded and non-zero when it failed, and its help states each non-zero status it uses and the failure that status means |
+| `command-line-machine-output-is-json` | Output a program reads is JSON |
+| `command-line-flags-over-arguments` | A command takes at most one kind of positional argument, the thing it acts on, and takes everything else as a named flag |
+| `command-line-standard-flag-names` | Every flag has a full-length name, and a flag that does what a standard flag does takes the standard name: `--help`, `--version`, `--json`, `--output`, `--quiet`, `--force`, `--dry-run`, `--no-input` |
+| `command-line-dash-means-standard-input` | Where a flag or an argument names a file to read, the name `-` means standard input, and where it names a file to write, `-` means standard output |
+| `command-line-subcommands-in-one-order` | A program's subcommands follow one order, a verb alone, or a noun and then a verb, and never a mix; the same flag has the same name and the same meaning in every subcommand; no two subcommands have names a caller could take for each other |
+| `command-line-no-catch-all-subcommand` | Every action of a program that has subcommands has a subcommand of its own, and the program never takes a first argument that is no subcommand as the argument of a default action |
+| `command-line-mirrors-the-http-interface` | A command that makes one request to an HTTP interface takes the request's method as its name, takes the resource as the interface names it, and prints the reply's body unchanged |
+| `command-line-no-prompt-without-a-terminal` | A command asks a question only when its standard input is a terminal, and every question it can ask has a flag that answers it, so no call needs a person |
+| `command-line-no-secret-in-an-argument` | A command never reads a secret from a flag or an argument |
+| `command-line-flag-over-variable-over-file` | Where one setting can come from more than one place, a flag stands over an environment variable, a variable over the project's settings file, and that file over the user's |
+| `command-line-help-leads-with-an-example` | A program and each of its subcommands prints its help for `-h` and for `--help`, whatever else is on the line, and exits 0 |
+| `command-line-network-call-has-a-timeout` | A command that asks something over a network gives up after a stated time, which a flag can change, and when it fails it says where it asked |
+| `command-line-changes-are-additive` | A program's subcommands, flags, variables, exit statuses and JSON output are an interface, and a change to any of them follows the `compatibility-` rules: add, do not change; deprecate with a warning before removing |
+
 **How the owner uses a program** (INTERFACE.md, sections 3 and 5).
 
 | id | rule |
@@ -445,7 +469,7 @@ account (WORKING.md); `design-` patterns and dependencies, `user-` anyone a prog
 `screen-` how a screen looks (DESIGN.md); `style-` the style guides, `py-` and `rs-` the Google
 style guides by section, `runtime-` runtime, `decided-` standing decisions (CODE-STANDARDS.md);
 `protocol-` protocol design, `compatibility-` changing a protocol, `http-` HTTP, `secret-`
-secrets (PROTOCOLS.md); `accessibility-` how the owner uses a program (INTERFACE.md). The rest
+secrets, `command-line-` a program's command line (PROTOCOLS.md); `accessibility-` how the owner uses a program (INTERFACE.md). The rest
 of the id is the field's term for the rule, or a whole phrase where the field has none; no word
 in it needs a footnote to translate (the owner, Nov 21).
 

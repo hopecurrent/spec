@@ -2,6 +2,25 @@
 
 One line per version: the date that names it, what changed, and why. The newest is first.
 
+## 2026-12-12
+
+**A program's command line has rules**, at the owner's word. PROTOCOLS.md has a new section 7,
+"A command line", with fifteen rules whose ids start `command-line-`: output to standard output
+and messages to standard error; an exit status that says what happened; JSON for a program;
+flags over positional arguments; standard flag names; `-` for standard input; subcommands in one
+order; no catch-all subcommand; a command over HTTP named for the method; no prompt without a
+terminal; no secret in an argument; a flag over a variable over a file; help that leads with an
+example; a timeout on a network call; additive changes. The sources are the Command Line
+Interface Guidelines (clig.dev), Heroku's style guide for its command-line tool, the manual of `gh api`, kubectl's
+reference, the GNU Coding Standards and POSIX's Utility Conventions, and where the guides for web tools and the Unix tradition differ the rules
+take the guides for web tools. [docs/16](docs/16-command-line-guidelines.md) is the study.
+`tools/rules.py` knows the family, and SESSION.md names the rules with the protocol rules.
+
+The owner, Dec 12, asked a session to find the published guides on a command line and add them,
+when stol's new subcommands had no rule to choose their arguments by. No check enforces a rule
+yet. stol breaks `command-line-no-catch-all-subcommand` today, which docs/16 asks the owner
+about.
+
 ## 2026-12-10
 
 **The published standards behind the checks on a requirement are in the spec**, at the owner's
