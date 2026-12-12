@@ -204,6 +204,15 @@ documents is close to today"). *Checked by:* `tests/test_spec.py`.
 | [InfoBar](https://learn.microsoft.com/en-us/windows/apps/design/controls/infobar) | Microsoft Learn, 2025-02-25 | 2026-11-22 | a failure in place that stays until resolved; a dialog only when the app is blocked |
 | [Error message, GOV.UK Design System](https://design-system.service.gov.uk/components/error-message/) | GOV.UK, January 2024 | 2026-11-22 | what went wrong and how to fix it, per cause, with no filler words |
 | [Alerts, Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/alerts) | Apple, changes to 2024-02-02 | 2026-11-22 | alerts used sparingly, never at launch; the title says what happened |
+| [Buttons, Windows apps](https://learn.microsoft.com/en-us/windows/apps/design/controls/buttons) | Microsoft Learn, 2026-10-14 | 2026-12-12 | a button's text is a verb; a button grows or wraps before its text overflows |
+| [UI Copy](https://www.nngroup.com/articles/ui-copy/) | Nielsen Norman Group, 2019-03-03 | 2026-12-12 | a command leads with a verb; a label that changes names the state the tap leads to |
+| [Toggle-Switch Guidelines](https://www.nngroup.com/articles/toggle-switch-guidelines/) | Nielsen Norman Group, 2018-07-29 | 2026-12-12 | the words for a state beside the control that changes it |
+| [Proximity Principle in Visual Design](https://www.nngroup.com/articles/gestalt-proximity/) | Nielsen Norman Group, 2020-08-02 | 2026-12-12 | related things close together; a far-away item goes unseen |
+| [Buttons, Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/buttons) | Apple, changes to 2025-12-16 | 2026-12-12 | a text label starts with a verb |
+| [Toggles, Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/toggles) | Apple, changes to 2024-03-29 | 2026-12-12 | states that differ by more than a fill; space for the longest label |
+| [Layout, Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/layout) | Apple, changes to 2026-09-09 | 2026-12-12 | related items in one group; two text buttons in a row at most on a phone |
+| [Writing Style, GNOME Human Interface Guidelines](https://developer.gnome.org/hig/guidelines/writing-style.html) | GNOME, undated | 2026-12-12 | one control's text never finishes the sentence of another |
+| [Button Pattern, ARIA Authoring Practices Guide](https://www.w3.org/WAI/ARIA/apg/patterns/button/) | W3C, undated page of APG 1.2 | 2026-12-12 | a toggle keeps its label and tells its pressed state, or changes its label and tells none |
 
 Apple's Human Interface Guidelines join the table when a project runs on an Apple platform.
 

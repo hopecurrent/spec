@@ -310,6 +310,56 @@ also stays the control's spoken name (INTERFACE.md, `accessibility-label-in-name
 needless words". *Source:* Strunk, 1918; Krug, 2000 (not verified). *Checked by:* review. *Not
 yet checked.*
 
+**screen-button-label-is-a-verb.** A button's label is the verb for what a tap does: "Stage", "Save", "Restart link".
+A button that does a thing and undoes it takes the verb for what the next tap does ("Stage", then
+"Unstage") and tells the platform no pressed state; or it keeps one label and tells the platform
+its pressed state. A word for a state ("Staged", "On") is text beside the button
+(`screen-state-word-beside-its-control`), never the button's label. Two kinds of control take no
+verb: a label the field already reads as a command ("Back", "Next", "Settings"), and a control
+that steps through values, which shows the value's name and the value it holds now ("Size M").
+*Why:* a person reads a button's label as what happens next, and a label that could be a state
+or an action makes the person guess which. *Source:* Microsoft, "Buttons" ("Usually button text
+is a single word that is a verb"); Nielsen Norman Group, "UI Copy", 2019 ("Lead with verbs or
+verb phrases that clearly outline what will happen after the command is selected"; "Commands
+should always reflect the state the system will move into, rather than the current state");
+Apple, "Buttons" ("consider starting the label with a verb to help convey the button's
+action"); W3C, ARIA Authoring Practices, the Button pattern ("it is critical the label on a
+toggle does not change when its state changes"); the owner, Dec 12 ("the button is Stage, that's
+a verb"); [docs/17](docs/17-labels-actions-and-states.md). *Checked by:* review. *Not yet
+checked.*
+
+**screen-state-word-beside-its-control.** A state shows in the word for the state ("Staged", "Connected", "Off"),
+beside the control that changes it. The word is a past participle or an adjective. The text on a screen says
+what is so and leaves out how to use a control, because the control's label already says what a
+tap does. A state that changes while the owner looks is a status message to the platform (WCAG
+4.1.3). *Bad:* "Stage to show it" at the foot of a column, under three other buttons. *Good:*
+"Staged" next to the Stage button. *Why:* things placed close together read as one group, and
+"far-away items can be easily overlooked by task-focused users"; a state written as an
+instruction reads as neither a state nor a sentence. *Source:* Nielsen Norman Group, "Proximity
+Principle in Visual Design", 2020; Nielsen Norman Group, "Toggle-Switch Guidelines", 2018
+("state descriptors — the words On and Off next to the toggle — can provide clear visibility of
+the system status"); Nielsen's first heuristic, 1994; Apple, "Layout" ("Group related items to
+clearly express related information or functions"); GNOME, "Writing Style" ("Avoid constructing
+sentences from text in several controls"); the owner, Dec 12 ("use 'Staged' to denote the
+gallery that's staged, and put the information near the button"). *Checked by:* review. *Not yet
+checked.*
+
+**screen-no-label-cut-off.** Every label shows whole. A control never clips or truncates the label it shows, and
+an ellipsis in place of the missing part is a cut too. This holds at the narrowest screen the project supports (320 CSS
+pixels wide where the project names none, WCAG 1.4.10's width), at 200 percent text, and for the
+longest text the control ever shows. The label a control shows while it waits counts, and so
+does the mark that says it waits. A control is at least as wide as its longest label. In a row too narrow for that, the label gets
+shorter (`screen-short-labels`) or the row gives the control its space. *Why:* a label cut off
+reads as another word or as none, and the name the owner says to click a control is its whole
+label (INTERFACE.md, `accessibility-label-in-name`). *Source:* WCAG 2.2, 1.4.4 with its failure
+F69 ("causes the text, image or controls to be clipped, truncated or obscured"), 1.4.10, and
+1.4.12 with its failure F104; Microsoft, "Buttons" (for "Buttons with overflowing text":
+"Increase button width, stack buttons, and wrap", or "Increase button height, and wrap text");
+Apple, "Toggles" ("Measure the space needed to accommodate the longest button label"); the
+owner, Dec 12 (a size button that cut off its own label at times). *Checked by:* a test that opens
+the screen at its real size in a browser and fails a control whose content is wider or taller
+than its box; Jasper's Street Studio, `tests/test_control.py`, is the first.
+
 **screen-dashboard-fits-one-screen.** A home screen or a dashboard fits on one screen: no scrolling and no pages.
 The screen leaves out what does not fit, and a short note says how much. *Why:* a dashboard is
 "arranged on a single screen so the information can be monitored at a glance". *Source:* Few,

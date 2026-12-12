@@ -21,6 +21,22 @@ when stol's new subcommands had no rule to choose their arguments by. No check e
 yet. stol breaks `command-line-no-catch-all-subcommand` today, which docs/16 asks the owner
 about.
 
+**Three rules for a button's label, a state, and a label cut off**, at the owner's word.
+DESIGN.md, section 4, has `screen-button-label-is-a-verb`, `screen-state-word-beside-its-control`
+and `screen-no-label-cut-off`. A button's label is the verb for what a tap does. A state shows in
+the word for the state, beside the control that changes it, and a screen says what is so without
+telling the owner how to use a control. Every label shows whole at the narrowest screen, at 200
+percent text and with the longest text the control ever shows. The sources are Microsoft's
+"Buttons", three articles of the Nielsen Norman Group, Apple's Human Interface Guidelines, the
+ARIA Authoring Practices, WCAG 2.2 and GNOME's "Writing Style"; INTERFACE.md, section 5, lists
+each with the day a session checked it. [docs/17](docs/17-labels-actions-and-states.md) is the
+study.
+
+The owner, Dec 12, saw "Stage to show it" beside a button on the admin page of Jasper's Street
+Studio and a size button that cut off its own label, and asked a session to search for the
+published guidelines that would have caught both and to add them. Review holds the first two
+rules. A browser test in Jasper's Street Studio is the first check of the third.
+
 ## 2026-12-10
 
 **The published standards behind the checks on a requirement are in the spec**, at the owner's

@@ -261,6 +261,9 @@ its reason, its source, and its check.
 | `screen-each-fact-once` | Each fact appears once on a screen |
 | `screen-no-redundant-labels` | A screen leaves out a label that only says what the content plainly is ("Weather" on top of a temperature and a sky), unless the content would be unclear without it |
 | `screen-short-labels` | A label is as short as it can be while still naming the thing |
+| `screen-button-label-is-a-verb` | A button's label is the verb for what a tap does: "Stage", "Save", "Restart link" |
+| `screen-state-word-beside-its-control` | A state shows in the word for the state ("Staged", "Connected", "Off"), beside the control that changes it |
+| `screen-no-label-cut-off` | Every label shows whole |
 | `screen-dashboard-fits-one-screen` | A home screen or a dashboard fits on one screen: no scrolling and no pages |
 | `screen-glanceable-tiles` | A tile shows a value and one or two words, so it reads at a glance |
 | `screen-content-first` | The owner's content takes the space; bars, frames, and decoration take as little as they can |
