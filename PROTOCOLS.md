@@ -281,8 +281,10 @@ A program's command line is a protocol: a person, a script and a session each ca
 reads what it prints. The rules restate the Command Line Interface Guidelines
 ([clig.dev](https://clig.dev/)), Heroku's [style guide for its command-line
 tool](https://devcenter.heroku.com/articles/cli-style-guide), the manual of GitHub's [`gh
-api`](https://cli.github.com/manual/gh_api) and, where the newer guides keep an older
-convention, POSIX's [Utility
+api`](https://cli.github.com/manual/gh_api), [kubectl's
+reference](https://kubernetes.io/docs/reference/kubectl/) and, where the newer guides keep an
+older convention, the [GNU Coding Standards, section
+4.8](https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html) and POSIX's [Utility
 Conventions](https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap12.html). The
 sources are the authority, and each rule links its source. Where the guides for web tools and
 the Unix tradition differ, the rules take the guides for web tools (the owner, Dec 12).
@@ -328,7 +330,10 @@ what a standard flag does takes the standard name: `--help`, `--version`, `--jso
 `--quiet`, `--force`, `--dry-run`, `--no-input`. A one-letter form is only for a flag used often.
 *Why:* a full name reads in a script, and a caller guesses a standard name right the first time.
 *Source:* [clig.dev, "Arguments and flags"](https://clig.dev/#arguments-and-flags) ("Have
-full-length versions of all flags", "Use standard names for flags, if there is a standard").
+full-length versions of all flags", "Use standard names for flags, if there is a standard");
+[GNU Coding Standards, section
+4.8](https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html) ("All
+programs should support two standard options: '--version' and '--help'").
 *Checked by:* review of the help against clig.dev's list. *Not yet checked.*
 
 **command-line-dash-means-standard-input.** Where a flag or an argument names a file to read,
@@ -362,11 +367,12 @@ checked.*
 
 **command-line-mirrors-the-http-interface.** A command that makes one request to an HTTP
 interface takes the request's method as its name, takes the resource as the interface names it,
-and prints the reply's body unchanged. The command adds no word of its own for a thing the
-interface already names. *Why:* whoever knows the interface knows the command, and the reply's
+and prints the reply's body unchanged. With no name given, the command asks for the whole list. The command adds no word of its own
+for a thing the interface already names. *Why:* whoever knows the interface knows the command, and the reply's
 documentation is the output's. *Source:* [`gh api`](https://cli.github.com/manual/gh_api)
-("Makes an authenticated HTTP request to the GitHub API and prints the response");
-`doc-controlled-vocabulary`. *Checked by:* a test that compares the command's output with the
+("Makes an authenticated HTTP request to the GitHub API and prints the response"); [kubectl's
+reference](https://kubernetes.io/docs/reference/kubectl/) ("If the name is omitted, details for
+all resources are displayed"); `doc-controlled-vocabulary`. *Checked by:* a test that compares the command's output with the
 reply to the same request. *Not yet checked.*
 
 **command-line-no-prompt-without-a-terminal.** A command asks a question only when its standard
@@ -394,7 +400,9 @@ and that file over the user's. A variable's name is uppercase letters, digits an
 and starts with the program's name. *Why:* the place nearest the call is the one the caller
 meant, and a caller can always override what a file says for one call. *Source:* [clig.dev,
 "Configuration"](https://clig.dev/#configuration) ("Apply configuration parameters in order of
-precedence") and ["Environment variables"](https://clig.dev/#environment-variables). *Checked
+precedence") and ["Environment variables"](https://clig.dev/#environment-variables); [kubectl's
+reference](https://kubernetes.io/docs/reference/kubectl/) ("Flags that you specify from the
+command line override default values and any corresponding environment variables"). *Checked
 by:* a test that sets one setting in two places. *Not yet checked.*
 
 **command-line-help-leads-with-an-example.** A program and each of its subcommands prints its

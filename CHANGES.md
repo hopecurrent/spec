@@ -11,8 +11,8 @@ flags over positional arguments; standard flag names; `-` for standard input; su
 order; no catch-all subcommand; a command over HTTP named for the method; no prompt without a
 terminal; no secret in an argument; a flag over a variable over a file; help that leads with an
 example; a timeout on a network call; additive changes. The sources are the Command Line
-Interface Guidelines (clig.dev), Heroku's style guide for its command-line tool, the manual of `gh api` and POSIX's
-Utility Conventions, and where the guides for web tools and the Unix tradition differ the rules
+Interface Guidelines (clig.dev), Heroku's style guide for its command-line tool, the manual of `gh api`, kubectl's
+reference, the GNU Coding Standards and POSIX's Utility Conventions, and where the guides for web tools and the Unix tradition differ the rules
 take the guides for web tools. [docs/16](docs/16-command-line-guidelines.md) is the study.
 `tools/rules.py` knows the family, and SESSION.md names the rules with the protocol rules.
 

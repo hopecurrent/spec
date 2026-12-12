@@ -30,9 +30,9 @@ the page's own sentence as fetched that day.
 | [POSIX.1-2024, Base Definitions, Utility Conventions](https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap12.html), IEEE Std 1003.1-2024 | the Unix tradition, as a standard | guidelines 3, 4, 5, 9, 10, and 13 |
 | [FreeBSD, sysexits(3)](https://man.freebsd.org/cgi/man.cgi?query=sysexits), dated May 9, 2024 | the one published list of exit statuses by meaning | the description and four values |
 | [Advanced Bash-Scripting Guide, appendix E](https://tldp.org/LDP/abs/html/exitcodes.html) | the exit statuses a shell gives a meaning to | the table |
-| Jeff Dickey's article on twelve factors for a command-line program | Heroku's author on the same subject | nothing: the page refused the fetch. The session read another writer's summary, and no rule cites it |
-| The GNU Coding Standards, on command-line interfaces | where long flag names come from | nothing: the server refused the fetch, and no rule cites it |
-| kubectl's reference | a verb, then a kind of thing, then a name | the fetch stopped before the syntax section, and no rule cites it |
+| [The GNU Coding Standards, section 4.8, on command-line interfaces](https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html), last updated Apr 27, 2026 | where long flag names come from | section 4.8, and section 4.5 on interfaces in general |
+| [kubectl's reference](https://kubernetes.io/docs/reference/kubectl/) | a verb, then a kind of thing, then a name | the syntax section, from the page's source in the Kubernetes website's repository |
+| Jeff Dickey's article on twelve factors for a command-line program | Heroku's author on the same subject | nothing: the page refused the fetch twice, and the session did not go around the refusal. The session read another writer's summary, and no rule cites it |
 
 The session wrote the address after `#` in each link to clig.dev and to Heroku's guide from the
 section's heading and did not open it. The test that every link resolves checks only links
@@ -53,6 +53,9 @@ Every guide the session read says the following, and the rules take each without
   allows arguments "in cases where there is only 1 argument, or the arguments are obvious and in
   an obvious order", and the rule keeps the first case only.
 - A caller can run every command with no prompt (`command-line-no-prompt-without-a-terminal`).
+- A flag stands over an environment variable (`command-line-flag-over-variable-over-file`).
+  kubectl's reference: "Flags that you specify from the command line override default values
+  and any corresponding environment variables."
 
 ## Where the modern guides and the Unix tradition differ
 
@@ -73,6 +76,17 @@ The rules keep two conventions of the Unix tradition, since the modern guides ke
 - `--` ends the flags. POSIX says so in guideline 10. Every flag parser in use gives this with
   no rule, and the spec adds none.
 
+Long flag names come from the Unix side. The GNU standards asked for them first: "Please define
+long-named options that are equivalent to the single-letter Unix-style options", and "All
+programs should support two standard options: '--version' and '--help'." The modern guides
+turned the order round: the long name comes first, and the letter becomes optional.
+
+The GNU standards and clig.dev disagree on one point. Section 4.5 of the GNU standards says
+"please don't make the behavior of a command-line program depend on the type of output device".
+clig.dev asks a program to look for a terminal before a prompt, a color, or an animation. The
+rules follow clig.dev for a prompt only (`command-line-no-prompt-without-a-terminal`), and a
+command's result stays the same whether a terminal or a pipe reads it.
+
 FreeBSD's page says of sysexits: "This interface has been deprecated and is retained only for
 compatibility. Its use is discouraged." For that reason the rule names no list of statuses.
 
@@ -86,8 +100,10 @@ compatibility. Its use is discouraged." For that reason the rule names no list o
   the general rule about where secrets live (README.md, "Named, not yet written").
 - **The order of subcommands.** clig.dev says "Either `noun verb` or `verb noun` ordering works,
   but `noun verb` seems to be more common", and Heroku says "topics are plural nouns and
-  commands are verbs". The rule asks only that one program keep one order, since programs in
-  the org already have verbs alone.
+  commands are verbs". kubectl puts the verb first: `kubectl [command] [TYPE] [NAME] [flags]`, where
+  the command "Specifies the operation that you want to perform on one or more resources". The
+  rule asks only that one program keep one order, since programs in the org already have verbs
+  alone.
 
 ## What the rules leave out
 
