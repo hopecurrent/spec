@@ -125,7 +125,9 @@ style says it in the published style's place. *Why:* two words for one idea, or 
 is where readers and sessions go wrong; and a check that suggests a word the owner already turned
 down makes the next session ask again. *Source:* Hennri, the Words loop; the owner, Nov 6; the
 owner, Dec 18 (forced shutdown, in GLOSSARY.md). *Checked by:* `tests/test_spec.py` reads
-GLOSSARY.md and fails a retired sense used in the spec's own files.
+GLOSSARY.md and fails a retired sense used in the spec's own files; the prose check's
+`HopeCurrent.ForcedShutdown` answers the retired words for a forced shutdown with the org's word,
+and `tests/test_prose_check.py` runs it.
 
 **doc-normalized-term-list.** A word that names something in the project is never used in another sense
 anywhere the owner reads. In a project about sound, say "it works", not "it is sound"; where a

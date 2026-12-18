@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: LicenseRef-Proprietary
+# doc-controlled-vocabulary: "forced shutdown" is the org's word for the operating system ending a
+# process, and everything it started, after the process was asked to stop and did not
+# (GLOSSARY.md; the owner, Dec 18). The words below are retired in prose. A system call or a
+# signal keeps its real name in code formatting (`kill`, `killpg`, `SIGKILL`,
+# `TerminateProcess`), which vale.ini already leaves unchecked. Google.WordListCase, which
+# answered "kill" with "stop", is off in vale.ini; its other entries are in WordList.yml.
+description: "The spec's rule doc-controlled-vocabulary (spec/WORKING.md): the org's word for ending a process that did not stop is forced shutdown."
+extends: substitution
+message: "doc-controlled-vocabulary: use '%s', not '%s' (GLOSSARY.md, forced shutdown). A system call or signal name stays, in code formatting."
+level: warning
+ignorecase: true
+action:
+  name: replace
+swap:
+  'kill(?:s|ed|ing)?': forced shutdown|force a shutdown of
+  'terminat(?:e|es|ed|ing|ion)': forced shutdown|force a shutdown of
+  'abort(?:s|ed|ing)?': forced shutdown|force a shutdown of
