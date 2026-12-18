@@ -24,6 +24,8 @@ git, one per line, with `#` for a comment. The same terms may come from
     python3 tools/sanitize.py                 # the tree and HEAD's history
     python3 tools/sanitize.py --tree          # tracked files only
     python3 tools/sanitize.py --history REV   # commits reachable from REV
+    python3 tools/sanitize.py --history A..B  # commits on B and not on A
+    python3 tools/sanitize.py --history REV --not-on origin  # not yet on origin
     python3 tools/sanitize.py --no-git-identity
 
 The exit status is 1 when anything is found, 0 when the scan is clean.
@@ -387,19 +389,25 @@ def scan_tree(root: Path, terms: set[str]) -> list[Finding]:
     return found
 
 
-def scan_history(root: Path, rev: str, terms: set[str]) -> list[Finding]:
+def scan_history(
+    root: Path, rev: str, terms: set[str], not_on: tuple[str, ...] = ()
+) -> list[Finding]:
     """Every commit message and added line in the commits reachable from `rev`.
 
     A removed line is not read: the commit that added it published it, and
     is the one reported. A commit that takes a finding out is then clean.
+    A commit already on a ref of a remote named in `not_on` is not read.
     """
     found: list[Finding] = []
     seen: set[tuple[str, str, str]] = set()
+    revs = [rev]
+    if not_on:
+        revs += ["--not", *(f"--remotes={remote}" for remote in not_on)]
     meta = git(
         root,
         "log",
         "--format=%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%B%x1e",
-        rev,
+        *revs,
     )
     if meta.returncode == 0:
         for row in meta.stdout.split("\x1e"):
@@ -412,7 +420,7 @@ def scan_history(root: Path, rev: str, terms: set[str]) -> list[Finding]:
                 if key not in seen:
                     seen.add(key)
                     found.append(finding)
-    done = git(root, "log", "-p", "--no-color", "--format=commit %H", rev, "--")
+    done = git(root, "log", "-p", "--no-color", "--format=commit %H", *revs, "--")
     if done.returncode != 0:
         return [Finding(rev, "git", done.stderr.strip() or "cannot read history")]
     commit = rev
@@ -465,6 +473,13 @@ def main(argv: list[str]) -> int:
     parser.add_argument(
         "--history", nargs="?", const="HEAD", metavar="REV", help="scan history from REV"
     )
+    parser.add_argument(
+        "--not-on",
+        action="append",
+        default=[],
+        metavar="REMOTE",
+        help="leave out of the history the commits already on REMOTE's refs",
+    )
     parser.add_argument("--terms", type=Path, help="a file of extra terms")
     parser.add_argument(
         "--no-git-identity", action="store_true", help="do not read names from git"
@@ -485,7 +500,7 @@ def main(argv: list[str]) -> int:
     if args.tree or not (args.tree or args.history):
         found += scan_tree(root, terms)
     if args.history:
-        found += scan_history(root, args.history, terms)
+        found += scan_history(root, args.history, terms, tuple(args.not_on))
     for finding in found[: args.max or None]:
         print(f"{finding.where}: {finding.kind}: {finding.message}")
     if found:
