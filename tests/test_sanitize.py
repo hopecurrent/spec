@@ -8,6 +8,7 @@ reads the real `.sanitize` file in these tests.
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -219,6 +220,80 @@ def run_outside_utf8(repo: Path) -> subprocess.CompletedProcess[str]:
         env=env,
         check=False,
     )
+
+
+class PrePushTest(unittest.TestCase):
+    """The spec's pre-push hook, run as git runs it, on a desk without `python3`.
+
+    Windows has no `python3`: the name is a Store alias that prints a hint
+    and exits 49. The hook must find a Python 3 that runs, and say so when
+    there is none.
+    """
+
+    def setUp(self):
+        self.sh = shutil.which("sh")
+        if not self.sh:
+            self.skipTest("no sh on this machine; git's hooks need one")
+        self.temp = tempfile.TemporaryDirectory()
+        self.repo = Path(self.temp.name) / "repo"
+        self.bin = Path(self.temp.name) / "bin"
+        self.repo.mkdir()
+        self.bin.mkdir()
+        bot = ("-c", "user.name=tester", "-c", "user.email=tester@bots.noreply.github.com")
+        subprocess.run(["git", "-C", str(self.repo), "init", "-q"], check=True)
+        (self.repo / "README.md").write_text("The owner wrote the spec.\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.repo), "add", "README.md"], check=True)
+        subprocess.run(
+            ["git", "-C", str(self.repo), *bot, "commit", "-q", "-m", "docs: start"],
+            check=True,
+        )
+        self.head = subprocess.run(
+            ["git", "-C", str(self.repo), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        self.fake("python3", 'echo "Python was not found" >&2\nexit 49\n')
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def fake(self, name: str, body: str) -> None:
+        """A program on the hook's PATH."""
+        path = self.bin / name
+        path.write_text("#!/bin/sh\n" + body, encoding="utf-8", newline="\n")
+        path.chmod(0o755)
+
+    def push(self) -> subprocess.CompletedProcess[str]:
+        """The hook, as git calls it for a push of HEAD to the public org."""
+        tools = [str(Path(shutil.which(name)).parent) for name in ("git", "sh")]
+        env = dict(os.environ, PATH=os.pathsep.join([str(self.bin), *tools]))
+        return subprocess.run(
+            [
+                self.sh,
+                str(HERE / ".githooks" / "pre-push"),
+                "origin",
+                "https://github.com/hopecurrent/repo.git",
+            ],
+            cwd=self.repo,
+            input=f"refs/heads/main {self.head} refs/heads/main {'0' * 40}\n",
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
+        )
+
+    def test_the_hook_runs_python_when_python3_does_not_run(self):
+        self.fake("python", f'exec "{Path(sys.executable).as_posix()}" "$@"\n')
+        done = self.push()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("sanitize: clean", done.stdout)
+
+    def test_the_hook_refuses_the_push_when_no_python_runs(self):
+        self.fake("python", "exit 127\n")
+        done = self.push()
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("no Python 3", done.stderr)
 
 
 class EncodingTest(unittest.TestCase):
