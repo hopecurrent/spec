@@ -60,9 +60,9 @@ below are the rules in full, and each rule here links to them by its id.
 - **If it worked, there is a record** from a test that ran itself, kept outside the tree. No
   record, nobody knows.
 - **A test makes one claim and knows its answer.** Every case starts fresh; one suite runs
-  against every implementation; the slow tests carry a mark and run at release; the session
-  making a change may not edit the tests that cover it; a mutation score, not coverage, says
-  whether the tests are good; a fresh session that ran the program declares it done.
+  against every implementation; the slow tests carry a mark and run at release; a mutation
+  score, not coverage, says whether the tests are good; a fresh session that ran the program
+  declares it done.
 - **A fix carries its failing test**, and a commit
   subject is `type(scope): description`; every code file carries `SPDX-License-Identifier:`.
   Every commit builds and passes its linters and its own tests by itself.
