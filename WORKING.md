@@ -664,6 +664,28 @@ runs the build and the linters there, on each system the repo builds on; on a de
 hook does the same for the desk's one system (`git rebase --exec` runs a command at each
 commit). *Not yet checked.*
 
+**git-change-one-purpose-reviewable.** A change proposed for `main` has one purpose, which its title says in one
+sentence, and is small enough for one person to read all of it in one sitting (*proposal*). One
+purpose is one of these: code moved with nothing changed that a test can see; one new behaviour
+with its tests; one fix with its test (`decided-fix-carries-failing-test`); a dependency added
+or moved to another version; a document. Work with more than one purpose is more than one lane
+(`decided-work-item-is-one-branch`); the lanes merge in the order they depend on each other, and
+`main` passes its full run after each. A session that finds a second purpose in its work opens
+that lane or parks it (`owner-goal-and-deadline-are-the-plan`); it does not stop to ask about a
+size, and no check refuses a change for its line count (the owner, Nov 21). The change's
+description gives its size by kind, each measured: new code, moved code, tests, generated files
+(a lock file, a baseline, an icon) and documents. Where the new code passes 400 lines, the
+description says why the change is one purpose and not two. *Why:* "one purpose and its checks
+pass" was true, as its session read it, of a branch with 13,802 added lines in 180 files (Dec
+17), and the owner could not review it; a reviewer finds fewer of a change's faults as the
+change grows, and past a few hundred lines mostly approves. The cap of 300 lines made sessions
+stop and split by count (the owner struck it on Nov 21); this rule splits by purpose and asks
+for the sizes, and stops nobody. *Source:* the owner, Dec 17 (a change of that size cannot be
+reviewed); Google's Engineering Practices, "Small CLs"; Cohen, *Best Kept Secrets of Peer Code
+Review* (SmartBear, 2006), on reviews at Cisco: 200 to 400 lines of code at a time. *Checked by:*
+review of the title and the description; the job of `git-every-commit-builds` can print the
+sizes by kind. *Not yet checked.*
+
 **git-spdx-license-identifier.** Every code file (`.py`, `.js`, `.ts`, `.go`, `.rs`) carries `SPDX-License-Identifier:`
 in its first 2000 characters, built files included; the identifier is the org's
 (`decided-one-license`). *Why:* a built bundle once had its branch's history rewritten for the lack. *Source:* the git worker's rules; the owner, Oct 29.

@@ -24,6 +24,17 @@ own: code lanes changed an interface and left its tests to a tests lane, and a t
 against code another lane held. The sister branch in stol, sampled the same way, compiled with
 its tests at 6 of the 13 commits sampled after the commit that first built on Windows.
 
+**A change has one purpose and a size a person can review**, a proposal that waits for the
+owner's word. WORKING.md, section 7, has a new rule marked *proposal*,
+`git-change-one-purpose-reviewable`: a change proposed for `main` has one purpose from a short
+list (a move, one behaviour, one fix, a dependency, a document); work with more purposes is more
+lanes, merged in order; the description gives the change's size by kind, and past 400 lines of
+new code says why the change is not two. No check counts lines and no session stops to ask about
+a size, so the owner's word of Nov 21 against a cap stands. Why: the owner, Dec 17, said that a
+change of 13,802 added lines in 180 files cannot be reviewed, and since Nov 21 the spec has had
+no rule on a change's size at all. The number 400 and the list of purposes are the session's,
+and the owner's to keep, change or strike.
+
 ## 2026-12-12
 
 **A program's command line has rules**, at the owner's word. PROTOCOLS.md has a new section 7,

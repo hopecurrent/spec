@@ -183,6 +183,7 @@ its reason, its source, and its check.
 | `git-conventional-commit-subject` | A commit subject matches the server's pattern `^(feat|fix|docs|chore|refactor|test|ci|build|perf|style)(\([a-z0-9-]+\))?!?: [a-z].+`: a type, an optional one-word scope, an optional `!`, a description that starts with a lowercase letter; 10 to 1024 characters |
 | `git-hooks-path-set` | Each clone turns its hooks on once (`git config core.hooksPath .githooks`) |
 | `git-every-commit-builds` | Every commit on a branch builds, passes the linters, and passes the tests of the code it changes, by itself, on each system its parent commit built on |
+| `git-change-one-purpose-reviewable` | A change proposed for `main` has one purpose, which its title says in one sentence, and is small enough for one person to read all of it in one sitting (*proposal*) |
 | `git-spdx-license-identifier` | Every code file (`.py`, `.js`, `.ts`, `.go`, `.rs`) carries `SPDX-License-Identifier:` in its first 2000 characters, built files included; the identifier is the org's (`decided-one-license`) |
 | `git-no-cloud-key-pattern` | Nothing shaped like a cloud key (`AKIA` and sixteen capitals, even Amazon's documented example) goes into a commit; a test that needs one writes it in two halves joined with `+` |
 | `git-license-and-conduct-files` | Every repo has `LICENSE` and `CODE_OF_CONDUCT.md` at its root on `main`, copied from the setup repo before the first push |
