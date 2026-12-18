@@ -37,3 +37,19 @@ renamed (`doc-requirement-has-stable-id`).
 | the owner | the one person every session works for, in every project; never a name, and never a project's name as a speaker | Jasper, Oct; Jasper, Nov; Hennri, Oct; Hennri, Nov |
 | design doc | a project's `DESIGN.md`, the pattern table and the ports table; the spec's DESIGN.md is "the spec's DESIGN.md"; how a screen looks is "the V- rules" | |
 | picture | the org's picture of its lanes (the dashboard); a photograph is "a photo"; a function's output is "its output" | |
+| forced shutdown | the operating system ends a process, and everything it started, without the process's say, after a request to stop that the process did not follow; "stop" is the request, and a forced shutdown is what follows when the request fails. In prose the words "kill", "terminate" and "abort" are not used for it, in any form; the real name of a system call or a signal is a code name and stays, in code formatting (`kill`, `killpg`, `SIGKILL`, `TerminateProcess`). To force a shutdown of a process is the verb | |
+
+**forced shutdown**, decided by the owner on 2026-12-18. Asked why the docs needed the exact word
+"kill" for ending a process, and told that it names a different act from asking a process to stop,
+the owner said:
+
+> call it 'forced shutdown' then. easy
+
+and then:
+
+> please add a note in the style guides about this. don't want it brought up again!
+
+The owner settled the word. A published style that suggests another word for it (Google's word list
+suggests "stop", "exit", "cancel" or "end") gives way to it (WORKING.md,
+`doc-controlled-vocabulary`). The retired words have no entry in the table's third column, since the
+check there matches text exactly and cannot tell a code name from prose.

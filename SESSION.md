@@ -1,6 +1,6 @@
 # Every session in the org reads this first
 
-Written by `tools/rules.py` from the spec, version 2026-12-17; do not edit it by hand. On the
+Written by `tools/rules.py` from the spec, version 2026-12-18; do not edit it by hand. On the
 owner's desk the folder's read-first file is a copy of it, and in the cloud the session start
 prints it. It stays short on purpose: the rules are in the spec, and this file says where and what every session owes before its first edit.
 

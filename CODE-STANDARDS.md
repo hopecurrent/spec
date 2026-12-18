@@ -261,10 +261,10 @@ it stops. On a stop signal it finishes or abandons its current step within a
 stated time and exits, and no process it started outlives it. A supervisor
 (systemd, launchd, a container runtime) stops the process; a person never hunts
 for it by name.
-*Why:* a killed loom worker leaves its agent running, because the agent runs in
-its own process group and nothing signals it (brief 0033, non-goals). The only
-remedy so far has been killing by name, and on 2 Dec that killed every pi
-process on the desk.
+*Why:* a forced shutdown of a loom worker leaves its agent running, because the
+agent runs in its own process group and nothing signals it (brief 0033,
+non-goals). The only remedy so far has been to force a shutdown by name, and on
+2 Dec that ended every pi process on the desk.
 *Source:* the Twelve-Factor App, IX; the owner ("loom shouldn't own the PIDs").
 *Checked by:* a test that starts the program with a child that ignores the stop
 signal, sends the stop signal, and asserts that no process from the tree remains

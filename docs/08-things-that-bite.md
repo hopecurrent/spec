@@ -13,7 +13,7 @@ adds it here, with the day.
   page, and files that hold other scripts come out wrong.
 - **A leaked test server.** A server that errors in its fixture stays on its port, and later
   tests talk to it and hang. Before a run, stop whatever listens there by its PID (`netstat
-  -ano`). Never a blanket kill of python. Run a suspicious test alone, under `timeout 60`.
+  -ano`). Never a forced shutdown of every python process. Run a suspicious test alone, under `timeout 60`.
 - **Backslashes in a heredoc.** The Bash tool halves backslashes inside a quoted heredoc. Write
   any file with a doubled backslash or `\n` in it with the editor, not `cat <<'EOF'`. A long
   heredoc can also fail to parse; write the text to a file and run a script that reads it.

@@ -2,6 +2,32 @@
 
 One line per version: the date that names it, what changed, and why. The newest is first.
 
+## 2026-12-18
+
+**Forced shutdown is the org's word**, at the owner's word. GLOSSARY.md has a new row: a forced
+shutdown is the operating system ending a process, and everything it started, without the
+process's say, after a request to stop that the process did not follow. In prose "kill", "terminate" and
+"abort" are not used for it; the real names of system calls and signals (`kill`, `killpg`,
+`SIGKILL`, `TerminateProcess`) stay, in code formatting. The glossary records the decision with
+the owner's words as said. `doc-controlled-vocabulary` now says that where a published style
+suggests another word for an idea the glossary names, the glossary's word stands. The rule
+`runtime-stop-stops-everything` and the how-to guide on things that bite use the word; dated docs
+and this file's older entries keep their words. Why: the owner, Dec 18, asked why the docs needed
+the word "kill", and a session answered that it names a different act from asking a process to stop;
+Google's word list, which the org's prose check runs, answers it with "stop", and sessions kept
+asking which to use.
+
+**The prose check gives the org's word.** The org's style has a new rule,
+`HopeCurrent.ForcedShutdown`, at the warning level, so it stops a commit: "kill", "terminate" and
+"abort" in prose, in any form, get "forced shutdown" or "force a shutdown of". The check
+skips text in code formatting, as before. `Google.WordListCase` gave "stop" for the same words; Vale
+turns off a whole rule, not one entry, so `vale.ini` turns that rule off and the org's style
+carries its other 53 entries unchanged, as `HopeCurrent.WordList`, under Google's MIT license.
+A writer now gets one word for the act, not two. `write-good.TooWordy` still calls "terminate"
+too wordy, which agrees. `tests/test_prose_check.py` runs the real Vale over the old words in
+prose, the code names in code formatting, and one of the carried entries; it skips where Vale or
+the published styles are not installed.
+
 ## 2026-12-17
 
 **Every commit builds by itself**, at the owner's word. WORKING.md, section 7, has a new rule,

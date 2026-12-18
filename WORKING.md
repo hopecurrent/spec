@@ -119,10 +119,15 @@ person". *Why:* a guessed pronoun misnames someone. *Source:* the owner, Oct 25 
 **doc-controlled-vocabulary.** One word for one idea. The spec keeps the org's words in
 [GLOSSARY.md](GLOSSARY.md), each with its one meaning and the senses it retires; a project
 keeps its own glossary for its own words. Names in code use those words, and a word that changes
-there changes in the code and the docs the same day. *Why:* two words for one idea, or one
-word for two, is where readers and sessions go wrong. *Source:* Hennri, the Words loop; the
-owner, Nov 6. *Checked by:* `tests/test_spec.py` reads GLOSSARY.md and fails a retired sense
-used in the spec's own files.
+there changes in the code and the docs the same day. Where a published style the org's checks use
+suggests another word for an idea the glossary names, the glossary's word stands, and the org's own
+style says it in the published style's place. *Why:* two words for one idea, or one word for two,
+is where readers and sessions go wrong; and a check that suggests a word the owner already turned
+down makes the next session ask again. *Source:* Hennri, the Words loop; the owner, Nov 6; the
+owner, Dec 18 (forced shutdown, in GLOSSARY.md). *Checked by:* `tests/test_spec.py` reads
+GLOSSARY.md and fails a retired sense used in the spec's own files; the prose check's
+`HopeCurrent.ForcedShutdown` answers the retired words for a forced shutdown with the org's word,
+and `tests/test_prose_check.py` runs it.
 
 **doc-normalized-term-list.** A word that names something in the project is never used in another sense
 anywhere the owner reads. In a project about sound, say "it works", not "it is sound"; where a
