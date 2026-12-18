@@ -540,6 +540,22 @@ class PushCheckTest(unittest.TestCase):
         done = self.push(("refs/heads/main", head, "refs/heads/main", "1" * 40))
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
+    def test_a_finding_left_in_the_working_folder_is_not_pushed(self):
+        head = self.commit("README.md", "The owner wrote the spec.\n")
+        (self.repo / "README.md").write_text("see /home/" + "alice/spec\n", encoding="utf-8")
+        done = self.push(("refs/heads/main", head, "refs/heads/main", self.published))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_the_tree_of_the_pushed_commit_is_read(self):
+        # A branch from before the fix still holds the published finding;
+        # the working folder, on main, does not.
+        self.run_git("checkout", "-q", "-b", "old", self.published + "~1")
+        head = self.commit("README.md", "The owner wrote the spec.\n")
+        self.run_git("checkout", "-q", "main")
+        done = self.push(("refs/heads/old", head, "refs/heads/old", ZERO))
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("notes.md:1: home-path", done.stdout)
+
     def test_a_deleted_branch_is_not_read(self):
         done = self.push(("(delete)", ZERO, "refs/heads/old", self.published))
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)

@@ -23,6 +23,7 @@ git, one per line, with `#` for a comment. The same terms may come from
 
     python3 tools/sanitize.py                 # the tree and HEAD's history
     python3 tools/sanitize.py --tree          # tracked files only
+    python3 tools/sanitize.py --tree REV      # the files of commit REV only
     python3 tools/sanitize.py --history REV   # commits reachable from REV
     python3 tools/sanitize.py --history A..B  # commits on B and not on A
     python3 tools/sanitize.py --history REV --not-on origin  # not yet on origin
@@ -369,17 +370,62 @@ def text_files(root: Path) -> list[str]:
     return [path for path in done.stdout.split("\0") if path]
 
 
-def scan_tree(root: Path, terms: set[str]) -> list[Finding]:
-    """Every tracked file's paths and text."""
+def files_at(root: Path, rev: str) -> list[tuple[str, bytes | None]]:
+    """Every file in the tree of commit `rev`, with its bytes.
+
+    A tree git cannot read gives one entry whose bytes are None.
+    """
+    listed = subprocess.run(
+        ["git", "-C", str(root), "ls-tree", "-r", "-z", rev],
+        capture_output=True,
+        check=False,
+    )
+    if listed.returncode != 0:
+        return [(rev, None)]
+    entries = []
+    for entry in listed.stdout.split(b"\0"):
+        meta, _, path = entry.partition(b"\t")
+        fields = meta.split()
+        if len(fields) == 3 and fields[1] == b"blob":
+            entries.append((path.decode("utf-8", errors="replace"), fields[2]))
+    batch = subprocess.run(
+        ["git", "-C", str(root), "cat-file", "--batch"],
+        input=b"".join(sha + b"\n" for _, sha in entries),
+        capture_output=True,
+        check=False,
+    ).stdout
+    files: list[tuple[str, bytes | None]] = []
+    at = 0
+    for path, _ in entries:
+        # Each blob comes back as "<sha> blob <size>\n<bytes>\n".
+        end = batch.index(b"\n", at)
+        header = batch[at:end].split()
+        if len(header) != 3:  # "<sha> missing": no blob to read
+            at = end + 1
+            continue
+        size = int(header[2])
+        files.append((path, batch[end + 1 : end + 1 + size]))
+        at = end + 1 + size + 1
+    return files
+
+
+def scan_tree(root: Path, terms: set[str], rev: str | None = None) -> list[Finding]:
+    """Every tracked file's paths and text, in the working folder or at `rev`."""
     found: list[Finding] = []
-    for path in text_files(root):
+    if rev is None:
+        files = [(path, None) for path in text_files(root)]
+    else:
+        files = files_at(root, rev)
+        if files and files[0] == (rev, None):
+            return [Finding(rev, "git", "cannot read the tree")]
+    for path, data in files:
         if SECRET_FILE.search(path):
             found.append(Finding(path, "secret-file", "a key, certificate, or env file"))
-        full = root / path
-        try:
-            data = full.read_bytes()
-        except OSError:
-            continue
+        if data is None:
+            try:
+                data = (root / path).read_bytes()
+            except OSError:
+                continue
         if b"\0" in data[:8000]:
             continue
         generic = path not in SELF
@@ -469,7 +515,13 @@ def main(argv: list[str]) -> int:
     """Scan the tree and history and print one line per finding."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", default=".", help="the repository root")
-    parser.add_argument("--tree", action="store_true", help="scan tracked files")
+    parser.add_argument(
+        "--tree",
+        nargs="?",
+        const="",
+        metavar="REV",
+        help="scan tracked files in the working folder, or the tree of commit REV",
+    )
     parser.add_argument(
         "--history", nargs="?", const="HEAD", metavar="REV", help="scan history from REV"
     )
@@ -497,8 +549,8 @@ def main(argv: list[str]) -> int:
     machines, found = machine_identities()
     if not args.no_git_identity:
         terms |= derived_terms(root, machines)
-    if args.tree or not (args.tree or args.history):
-        found += scan_tree(root, terms)
+    if args.tree is not None or not args.history:
+        found += scan_tree(root, terms, args.tree or None)
     if args.history:
         found += scan_history(root, args.history, terms, tuple(args.not_on))
     for finding in found[: args.max or None]:

@@ -9,7 +9,8 @@
 # it is about to publish: for a ref the remote has, those after the remote's
 # commit; for a new ref, or a remote commit this clone does not hold, those
 # not on any ref of the remote, which is the whole history when the remote
-# has none. A ref the push deletes is not read.
+# has none. A ref the push deletes is not read. The tree read is that of the
+# commit pushed, what a reader of the repo sees, not the working folder.
 #
 # A repo's .githooks/pre-push finds the spec and hands over git's arguments
 # and standard input:
@@ -50,7 +51,7 @@ while read -r local_ref local_sha _ remote_sha; do
   else
     set -- --history "$local_sha" --not-on="$remote"
   fi
-  if ! "$py" "$tool" --root . --tree "$@"; then
+  if ! "$py" "$tool" --root . --tree "$local_sha" "$@"; then
     echo "pre-push: $local_ref has material that must not be published" >&2
     status=1
   fi
