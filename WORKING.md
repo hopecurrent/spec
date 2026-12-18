@@ -807,5 +807,9 @@ personal name: not a policy, a key, a page, a file, a list, a form, a message, n
 a page. Name a thing by what it does. *Why:* a personal name online ties a real person to an
 account where anyone can find it; a role or a generic name serves the same purpose. *Source:* the
 owner, Nov 7 ("you do not use personal names on accounts that are online, period"). *Checked by:*
-review; a blocked-term check is the smallest. *Not yet checked.*
+review; for a push to the public GitHub org, the spec's `tools/sanitize.py`, which a repo's
+pre-push hook runs through the spec's `tools/sanitize-push.sh`, looks in the tree and in every
+commit for each name in the clone's git identities and in a local list of terms; an identity at
+an address that the spec's `tools/sanitize-identities` lists as a program, with its reason, gives
+no name. *Not yet checked* for what is entered into an account.
 
