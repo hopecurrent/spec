@@ -637,6 +637,33 @@ commit time costs seconds; the same finding at push time cost two history rewrit
 [docs/06](docs/06-what-the-git-history-says.md). *Checked by:* `setup`'s installer, which sets the hooks path in the clone; `org clone` and `org adopt` turn a clone's hooks on, and the cloud session
 start turns them on for every repo in its container.
 
+**git-every-commit-builds.** Every commit on a branch builds, passes the linters, and passes the tests of the
+code it changes, by itself, on each system its parent commit built on. A merge commit is a commit
+and keeps the rule. A commit that changes an interface changes every caller and every test that
+names it, in the same commit. The commit that first makes a repo build on another system is the
+first that must build there. A refactor that moves code before the other system's own code is
+written keeps that system building with what its parent had, moved as it is, and a later commit
+replaces it. A lane that needs another lane's interface starts from the commit that adds the
+interface, or merges that lane before it goes on, so no lane commits code or a test that
+compiles only after a join. Before a session proposes a branch for `main`, it folds each commit
+that does not build into the commit that makes it build; it rewrites only its own lane's branch
+and never `main` (`git-protected-branches`). The full run still happens once, at merge
+(`test-lint-at-commit-full-run-at-merge`): this rule asks of each commit the build, the linters
+and the tests a session already runs while working. *Why:* a commit that builds can be reviewed
+alone, reverted alone, and found by `git bisect`; a commit that does not build is a checkpoint
+nobody can go back to (`owner-long-run-queues-questions`), and its reviewer must read the whole
+branch to judge any part of it. On one branch of Dec 17, made by parallel lanes and built on
+Windows, where its tip builds, 18 of 23 commits sampled did not compile with their tests, 4 of
+them not in the code that ships, and 9 of its 14 merge commits did not either (CHANGES.md,
+2026-12-17). *Source:* the owner, Dec 17
+(each commit builds by itself; a change nobody can review is not reviewed); the Linux kernel's
+"Submitting patches", section "Separate your changes", which asks that the kernel build and run
+after each patch of a series, for `git bisect`; Git's `git-bisect` manual. *Checked by:* a job
+on each pull request that checks out each commit from `main` to the branch's tip in turn and
+runs the build and the linters there, on each system the repo builds on; on a desk the pre-push
+hook does the same for the desk's one system (`git rebase --exec` runs a command at each
+commit). *Not yet checked.*
+
 **git-spdx-license-identifier.** Every code file (`.py`, `.js`, `.ts`, `.go`, `.rs`) carries `SPDX-License-Identifier:`
 in its first 2000 characters, built files included; the identifier is the org's
 (`decided-one-license`). *Why:* a built bundle once had its branch's history rewritten for the lack. *Source:* the git worker's rules; the owner, Oct 29.
