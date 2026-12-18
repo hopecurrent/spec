@@ -4,6 +4,37 @@ One line per version: the date that names it, what changed, and why. The newest 
 
 ## 2026-12-17
 
+**Every commit builds by itself**, at the owner's word. WORKING.md, section 7, has a new rule,
+`git-every-commit-builds`: every commit on a branch builds, passes the linters and passes the
+tests of the code it changes, on each system its parent built on; a merge commit keeps the rule;
+a change to an interface carries its callers and its tests in the same commit; a lane that needs
+another lane's interface starts from the commit that adds it; and a session folds a commit that
+does not build into the one that makes it build before it proposes the branch. Until now the spec
+asked a commit for the linters alone (`test-lint-at-commit-full-run-at-merge`,
+`git-hooks-path-set`) and called a commit a checkpoint (`owner-long-run-queues-questions`); no
+rule said a commit builds. No check enforces the rule yet; the rule names the job that can.
+
+Why: the owner, Dec 17, read one day's branch in Thread Flow, 99 commits from parallel lanes
+joined by 14 merges, and asked that each commit build by itself. Measured that day by `cargo check` on a copy of each
+commit's tree, on Windows, the shell left out: of 23 commits sampled, 5 compiled with their
+tests, 14 compiled only without them, and 4 did not compile; of the 14 merge commits, 5 compiled
+with their tests, 7 only without, and 2 not at all. `main` itself compiled only without its
+tests there, so the first failures are older than the branch; the later ones are the branch's
+own: code lanes changed an interface and left its tests to a tests lane, and a tests lane wrote
+against code another lane held. The sister branch in stol, sampled the same way, compiled with
+its tests at 6 of the 13 commits sampled after the commit that first built on Windows.
+
+**A change has one purpose and a size a person can review**, a proposal that waits for the
+owner's word. WORKING.md, section 7, has a new rule marked *proposal*,
+`git-change-one-purpose-reviewable`: a change proposed for `main` has one purpose from a short
+list (a move, one behaviour, one fix, a dependency, a document); work with more purposes is more
+lanes, merged in order; the description gives the change's size by kind, and past 400 lines of
+new code says why the change is not two. No check counts lines and no session stops to ask about
+a size, so the owner's word of Nov 21 against a cap stands. Why: the owner, Dec 17, said that a
+change of 13,802 added lines in 180 files cannot be reviewed, and since Nov 21 the spec has had
+no rule on a change's size at all. The number 400 and the list of purposes are the session's,
+and the owner's to keep, change or strike.
+
 **The publication check runs on Windows and stops four false findings.** `tools/sanitize.py`,
 which stops a push to the public GitHub org that carries a personal name, a machine path or a
 secret, was written on macOS; on a Windows desk every push was either refused falsely or made
