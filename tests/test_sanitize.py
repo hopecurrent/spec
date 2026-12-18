@@ -193,5 +193,67 @@ class TreeTest(unittest.TestCase):
         self.assertEqual(sanitize.scan_history(self.repo, "HEAD", set()), [])
 
 
+def run_outside_utf8(repo: Path) -> subprocess.CompletedProcess[str]:
+    """The tool as a command, with Python's UTF-8 mode and locale coercion off.
+
+    The locale is then ASCII on Linux and macOS, and the ANSI code page on
+    Windows, as on a desk where `PYTHONUTF8` is not set.
+    """
+    env = dict(os.environ, LC_ALL="C", LANG="C", PYTHONCOERCECLOCALE="0")
+    env.pop("PYTHONUTF8", None)
+    env.pop("PYTHONIOENCODING", None)
+    return subprocess.run(
+        [
+            sys.executable,
+            "-X",
+            "utf8=0",
+            str(HERE / "tools" / "sanitize.py"),
+            "--root",
+            str(repo),
+            "--no-git-identity",
+            "--tree",
+            "--history",
+            "HEAD",
+        ],
+        capture_output=True,
+        env=env,
+        check=False,
+    )
+
+
+class EncodingTest(unittest.TestCase):
+    """The tool reads git's output as UTF-8 whatever the system's locale."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.repo = Path(self.temp.name)
+        git(self.repo, "init", "-q")
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def commit(self, text: str) -> None:
+        """Commit one file holding `text`, in UTF-8."""
+        (self.repo / "README.md").write_text(text, encoding="utf-8")
+        git(self.repo, "add", "README.md")
+        git(self.repo, "commit", "-q", "-m", "docs: start")
+
+    def test_a_history_in_utf8_is_read_outside_a_utf8_locale(self):
+        # "Ł" is C5 81 in UTF-8: 0x81 is no character in Windows-1252, and
+        # neither byte is ASCII.
+        self.commit("Łódź, a city.\n")
+        done = run_outside_utf8(self.repo)
+        self.assertNotIn(b"Traceback", done.stderr)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn(b"sanitize: clean", done.stdout)
+
+    def test_a_finding_is_printed_outside_a_utf8_locale(self):
+        self.commit("Łódź; write to alice@real.example.org\n")
+        done = run_outside_utf8(self.repo)
+        self.assertNotIn(b"Traceback", done.stderr)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn(b"email", done.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

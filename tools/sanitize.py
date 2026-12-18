@@ -116,9 +116,18 @@ class Finding:
 
 
 def git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    """Run git in `root` and return its result."""
+    """Run git in `root` and return its result, its output read as UTF-8.
+
+    Git writes paths, names, and commit text in UTF-8 on every system; the
+    system's locale (the ANSI code page on Windows) is not what git wrote. A
+    byte that is not UTF-8 becomes U+FFFD, so the scan goes on past it.
+    """
     return subprocess.run(
-        ["git", "-C", str(root), *args], capture_output=True, text=True, check=False
+        ["git", "-C", str(root), *args],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
     )
 
 
@@ -198,7 +207,11 @@ def derived_terms(root: Path) -> set[str]:
     if sys.platform == "darwin":
         for key in ("ComputerName", "LocalHostName"):
             done = subprocess.run(
-                ["scutil", "--get", key], capture_output=True, text=True, check=False
+                ["scutil", "--get", key],
+                capture_output=True,
+                encoding="utf-8",
+                errors="replace",
+                check=False,
             )
             if done.returncode == 0 and done.stdout.strip():
                 terms.add(done.stdout.strip())
@@ -315,22 +328,7 @@ def scan_history(root: Path, rev: str, terms: set[str]) -> list[Finding]:
                 if key not in seen:
                     seen.add(key)
                     found.append(finding)
-    done = subprocess.run(
-        [
-            "git",
-            "-C",
-            str(root),
-            "log",
-            "-p",
-            "--no-color",
-            "--format=commit %H",
-            rev,
-            "--",
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    done = git(root, "log", "-p", "--no-color", "--format=commit %H", rev, "--")
     if done.returncode != 0:
         return [Finding(rev, "git", done.stderr.strip() or "cannot read history")]
     commit = rev
@@ -369,6 +367,9 @@ def main(argv: list[str]) -> int:
     )
     parser.add_argument("--max", type=int, default=0, help="stop after N findings")
     args = parser.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        # A finding's text may hold a character the console cannot show.
+        stream.reconfigure(errors="backslashreplace")
     root = Path(args.root).resolve()
     if not (root / ".git").exists():
         print(f"sanitize: {root} is not a git repository", file=sys.stderr)
