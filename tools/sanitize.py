@@ -11,6 +11,12 @@ The tool has three jobs:
 - a person: names and email addresses read from the repository's own git
   identity and history, plus anything in a local `.sanitize` file.
 
+An identity in git is a person's unless it is a public GitHub machine
+address, or its address is in `sanitize-identities` beside this file: the
+spec's reviewed list of programs that commit, each with its reason. The list
+lives in the spec, not in the repository scanned, so that no repository adds
+to the list that judges it.
+
 The local `.sanitize` file is never tracked. It holds terms that are not in
 git, one per line, with `#` for a comment. The same terms may come from
 `SANITIZE_TERMS`, one per line or comma-separated.
@@ -89,6 +95,7 @@ SECRET_FILE = re.compile(
     r"(^|/)(?:\.env(?:\.|$)|id_rsa|id_ed25519|.*\.pem|.*\.key)$", re.IGNORECASE
 )
 SELF = {"tools/sanitize.py", "tests/test_sanitize.py"}
+IDENTITIES = Path(__file__).resolve().parent / "sanitize-identities"
 TEST_HOMES = {"p", "me", "someone", "cwd-canary", "example", "user", "nobody"}
 COMMON_WORDS = {
     "and",
@@ -155,6 +162,33 @@ def is_bot(email: str) -> bool:
     )
 
 
+def machine_identities(
+    path: Path = IDENTITIES,
+) -> tuple[frozenset[str], list[Finding]]:
+    """The addresses a reviewed list names as programs, and its unusable entries.
+
+    An entry is an address, then `#` and the reason it is not a person. An
+    entry without a reason is not taken and is reported, so that the list
+    stays a reviewed one.
+    """
+    machines: set[str] = set()
+    problems: list[Finding] = []
+    if not path.is_file():
+        return frozenset(), problems
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        entry, _, reason = line.partition("#")
+        address = entry.strip().lower()
+        if not address:
+            continue
+        if not reason.strip():
+            problems.append(
+                Finding(f"{path.name}:{number}", "identity-list", "an entry without a reason")
+            )
+            continue
+        machines.add(address)
+    return frozenset(machines), problems
+
+
 def read_terms(path: Path | None, root: Path) -> set[str]:
     """Terms from a named file, `.sanitize`, the environment, and the machine."""
     terms: set[str] = set()
@@ -171,13 +205,21 @@ def read_terms(path: Path | None, root: Path) -> set[str]:
     return terms
 
 
-def derived_terms(root: Path) -> set[str]:
-    """What this checkout knows about its person and machine; never committed."""
+def derived_terms(root: Path, machines: frozenset[str] = frozenset()) -> set[str]:
+    """What this checkout knows about its person and machine; never committed.
+
+    `machines` holds the addresses of identities that are programs, whose
+    names and addresses are not terms.
+    """
+
+    def is_machine(address: str) -> bool:
+        return is_bot(address) or address.strip().lower() in machines
+
     terms: set[str] = set()
     name = git(root, "config", "--get", "user.name")
     email = git(root, "config", "--get", "user.email")
     if name.returncode == 0 and email.returncode == 0:
-        if not is_bot(email.stdout):
+        if not is_machine(email.stdout):
             add_identity(terms, name.stdout)
             add_identity(terms, email.stdout)
     done = git(root, "log", "--all", "--format=%an%x1f%ae%x1f%cn%x1f%ce%x1e")
@@ -187,7 +229,7 @@ def derived_terms(root: Path) -> set[str]:
             if len(parts) < 4:
                 continue
             for who, address in ((parts[0], parts[1]), (parts[2], parts[3])):
-                if is_bot(address):
+                if is_machine(address):
                     continue
                 add_identity(terms, who)
                 add_identity(terms, address)
@@ -375,9 +417,9 @@ def main(argv: list[str]) -> int:
         print(f"sanitize: {root} is not a git repository", file=sys.stderr)
         return 2
     terms = read_terms(args.terms, root)
+    machines, found = machine_identities()
     if not args.no_git_identity:
-        terms |= derived_terms(root)
-    found: list[Finding] = []
+        terms |= derived_terms(root, machines)
     if args.tree or not (args.tree or args.history):
         found += scan_tree(root, terms)
     if args.history:

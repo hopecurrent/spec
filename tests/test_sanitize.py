@@ -178,6 +178,51 @@ class TreeTest(unittest.TestCase):
         self.assertNotIn("flax", terms)
         self.assertNotIn("flax@bots.noreply.github.com", terms)
 
+    def commit_as(self, name: str, email: str) -> None:
+        """One empty commit by an identity."""
+        subprocess.run(
+            ["git", "-C", str(self.repo), "-c", f"user.name={name}",
+             "-c", f"user.email={email}", "commit", "-q", "--allow-empty", "-m", "chore: run"],
+            check=True,
+        )
+
+    def listed(self, text: str) -> tuple[frozenset[str], list[sanitize.Finding]]:
+        """The machine identities a list holding `text` gives."""
+        path = Path(self.temp.name) / "identities"
+        path.write_text(text, encoding="utf-8")
+        return sanitize.machine_identities(path)
+
+    def test_a_listed_machine_identity_gives_no_term(self):
+        self.commit_as("loom2 worker", "worker@loom2.invalid")
+        machines, problems = self.listed("worker@loom2.invalid  # loom2's own program\n")
+        self.assertEqual(problems, [])
+        terms = sanitize.derived_terms(self.repo, machines)
+        self.assertNotIn("worker", terms)
+        self.assertNotIn("loom2 worker", terms)
+        self.assertNotIn("worker@loom2.invalid", terms)
+
+    def test_the_same_name_at_an_address_not_listed_is_a_term(self):
+        self.commit_as("loom2 worker", "worker@elsewhere.invalid")
+        machines, _ = self.listed("worker@loom2.invalid  # loom2's own program\n")
+        self.assertIn("worker", sanitize.derived_terms(self.repo, machines))
+
+    def test_a_name_of_dictionary_words_is_a_term(self):
+        self.commit_as("Rose Hill", "rose@hill.example.org")
+        machines, _ = self.listed("worker@loom2.invalid  # loom2's own program\n")
+        terms = sanitize.derived_terms(self.repo, machines)
+        self.assertIn("Rose", terms)
+        self.assertIn("Hill", terms)
+
+    def test_a_listed_identity_without_a_reason_is_not_taken(self):
+        machines, problems = self.listed("worker@loom2.invalid\nhelper@x.invalid #  \n")
+        self.assertEqual(machines, frozenset())
+        self.assertEqual([finding.kind for finding in problems], ["identity-list"] * 2)
+
+    def test_the_spec_list_gives_a_reason_for_every_identity(self):
+        machines, problems = sanitize.machine_identities()
+        self.assertEqual(problems, [])
+        self.assertIn("worker@loom2.invalid", machines)
+
     def test_a_term_removed_from_the_tree_is_found_in_history(self):
         (self.repo / "README.md").write_text("Alice wrote this.\n", encoding="utf-8")
         git(self.repo, "add", "README.md")

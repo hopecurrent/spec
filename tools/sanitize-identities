@@ -1,0 +1,18 @@
+# Identities in git that are a program, not a person: tools/sanitize.py takes
+# no name and no address from a commit, or from a clone's configured identity,
+# whose address is listed here. Every other identity is a person's, and its
+# name and the words of its name are looked for in the tree and in every commit.
+#
+# An entry is one address, then `#` and the reason the address is a program's.
+# An entry without a reason is not taken, and the sanitizer reports it. The
+# address must match in full, so a person who commits as "loom2 worker" from
+# any other address is still caught; list an address only when no person
+# commits from it. A change to this list is a change to the spec, reviewed as
+# one, and the list lives here, not in the repository scanned, so no
+# repository adds to the list that judges it.
+#
+# GitHub's noreply addresses (noreply@github.com, and any address at
+# bots.noreply.github.com or users.noreply.github.com) are not read, by a rule
+# in the sanitizer, and need no entry.
+
+worker@loom2.invalid  # loom2's automated worker, "loom2 worker", which made commit e28dae1 here; .invalid is reserved (RFC 2606), so no person receives mail at it
