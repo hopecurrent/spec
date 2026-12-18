@@ -250,6 +250,21 @@ class TreeTest(unittest.TestCase):
         self.assertEqual(problems, [])
         self.assertIn("worker@loom2.invalid", machines)
 
+    def add(self, path: str, text: str) -> None:
+        """Commit one file."""
+        (self.repo / path).write_text(text, encoding="utf-8")
+        git(self.repo, "add", path)
+        git(self.repo, "commit", "-q", "-m", "build: an image")
+
+    def test_a_line_that_looks_like_a_diff_header_is_scanned(self):
+        # The second commit removes "-- a/ ..." and adds "++ b/ ...": in its
+        # diff the two lines start "--- a/" and "+++ b/", as a header does.
+        self.add("q.sql", "-- a/ /home/alice/db\n")
+        self.add("q.sql", "++ b/ /home/alice/db\n")
+        history = sanitize.scan_history(self.repo, "HEAD", set())
+        commits = {finding.where.split(":")[0] for finding in history if finding.kind == "home-path"}
+        self.assertEqual(len(commits), 2)
+
     def test_a_term_removed_from_the_tree_is_found_in_history(self):
         (self.repo / "README.md").write_text("Alice wrote this.\n", encoding="utf-8")
         git(self.repo, "add", "README.md")

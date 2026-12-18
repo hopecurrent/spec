@@ -382,14 +382,22 @@ def scan_history(root: Path, rev: str, terms: set[str]) -> list[Finding]:
         return [Finding(rev, "git", done.stderr.strip() or "cannot read history")]
     commit = rev
     path = "?"
+    header = False
     for line in done.stdout.splitlines():
         if line.startswith("commit "):
             commit = line.split(" ", 1)[1][:12]
+            header = False
             continue
-        if line.startswith("+++ b/"):
-            path = line[6:]
+        if line.startswith("diff --git "):
+            header = True
             continue
-        if line.startswith(("--- a/", "Binary files ", "index ", "diff --git ")):
+        if line.startswith("@@"):
+            header = False
+            continue
+        if header:
+            # A deleted file's header ends at "+++ /dev/null": its path is the old one.
+            if line.startswith(("--- a/", "+++ b/")):
+                path = line[6:]
             continue
         if not line.startswith(("+", "-")):
             continue
