@@ -2,6 +2,40 @@
 
 One line per version: the date that names it, what changed, and why. The newest is first.
 
+## 2026-12-17
+
+**The publication check runs on Windows and stops four false findings.** `tools/sanitize.py`,
+which stops a push to the public GitHub org that carries a personal name, a machine path or a
+secret, was written on macOS; on a Windows desk every push was either refused falsely or made
+with the hooks off. The tool now reads git's output as UTF-8 itself, on every system, where it
+read it in the ANSI code page and stopped at the first byte that code page lacks. The check that
+every repo's pre-push hook runs is now `tools/sanitize-push.sh`, beside the tool: it runs
+`python3` where that runs, else `python`, else refuses the push and says no Python 3 runs; on
+Windows `python3` is a Store alias that exits 49, which the hook took for a finding. The spec's
+own hook is that one line. Four false findings stop, each with a test that the true case beside
+it is still found:
+
+- An identity in git whose address the spec's reviewed list, `tools/sanitize-identities`, names
+  as a program gives no name to look for. The spec's own history holds a commit by "loom2
+  worker" at `worker@loom2.invalid`, so the word "worker" was looked for as a person's name and
+  found 108 times in the spec. The list matches whole addresses, each with its reason, and lives
+  in the spec, not in the repository scanned; the same name at any other address is still a
+  person's.
+- A `publicKeyToken` in an assembly identity is public by definition (Thread Flow's Windows
+  manifest, Microsoft's token `6595b64144ccf1df`); any other name holding the same value is
+  still a credential.
+- In a Dockerfile, the home of an account that the same file creates with `useradd` is the
+  image's (the home of stol's `agent` account); any other home, and the same home in another
+  file, is still found.
+- An address at a top-level domain RFC 2606 reserves (`.example`, `.localhost`, beside `.test`
+  and `.invalid`) is an example.
+
+The history scan also reads a diff's header only where git writes one, so a changed line that
+starts like `--- a/` is scanned. `account-no-personal-names` says what checks it.
+
+Why: the owner's desk runs Windows, and the check is the only thing between the org's work and
+its public copy; a check that refuses every push is turned off, and then it checks nothing.
+
 ## 2026-12-12
 
 **A program's command line has rules**, at the owner's word. PROTOCOLS.md has a new section 7,

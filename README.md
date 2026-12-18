@@ -1,6 +1,6 @@
 # The spec for building every project here
 
-**Version 2026-12-12.** In force for every repo in the org. A repo says which version it
+**Version 2026-12-17.** In force for every repo in the org. A repo says which version it
 follows in its read-first file; where the repo's own docs say nothing, this spec decides, and
 where a read-first file and the spec disagree, the spec decides unless the repo's design doc
 writes the departure beside the rule.
