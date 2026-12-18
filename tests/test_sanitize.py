@@ -323,6 +323,22 @@ class TreeTest(unittest.TestCase):
     def test_a_clean_history_has_no_finding(self):
         self.assertEqual(sanitize.scan_history(self.repo, "HEAD", set()), [])
 
+    def test_a_commit_that_removes_a_flagged_line_passes(self):
+        # The commit that added the line is the one to report; the fix is not.
+        self.add("notes.md", "the key is in /home/" + "alice/.ssh\n")
+        self.add("notes.md", "the key is in the owner's home\n")
+        self.assertEqual(sanitize.scan_history(self.repo, "HEAD~1..HEAD", set()), [])
+
+    def test_a_commit_that_adds_a_flagged_line_is_found(self):
+        self.add("notes.md", "the key is in /home/" + "alice/.ssh\n")
+        found = sanitize.scan_history(self.repo, "HEAD~1..HEAD", set())
+        self.assertEqual([finding.kind for finding in found], ["home-path"])
+
+    def test_a_flagged_commit_message_is_found(self):
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", "docs: see /home/" + "alice/notes")
+        found = sanitize.scan_history(self.repo, "HEAD~1..HEAD", set())
+        self.assertEqual([finding.kind for finding in found], ["home-path"])
+
 
 def run_outside_utf8(repo: Path) -> subprocess.CompletedProcess[str]:
     """The tool as a command, with Python's UTF-8 mode and locale coercion off.

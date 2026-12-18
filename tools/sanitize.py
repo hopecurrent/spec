@@ -388,7 +388,11 @@ def scan_tree(root: Path, terms: set[str]) -> list[Finding]:
 
 
 def scan_history(root: Path, rev: str, terms: set[str]) -> list[Finding]:
-    """Every added or removed line in the commits reachable from `rev`."""
+    """Every commit message and added line in the commits reachable from `rev`.
+
+    A removed line is not read: the commit that added it published it, and
+    is the one reported. A commit that takes a finding out is then clean.
+    """
     found: list[Finding] = []
     seen: set[tuple[str, str, str]] = set()
     meta = git(
@@ -431,7 +435,7 @@ def scan_history(root: Path, rev: str, terms: set[str]) -> list[Finding]:
             if line.startswith(("--- a/", "+++ b/")):
                 path = line[6:]
             continue
-        if not line.startswith(("+", "-")):
+        if not line.startswith("+"):
             continue
         changed.append((commit, path, line[1:]))
     accounts: dict[tuple[str, str], frozenset[str]] = {}
