@@ -323,6 +323,22 @@ class TreeTest(unittest.TestCase):
     def test_a_clean_history_has_no_finding(self):
         self.assertEqual(sanitize.scan_history(self.repo, "HEAD", set()), [])
 
+    def test_a_commit_that_removes_a_flagged_line_passes(self):
+        # The commit that added the line is the one to report; the fix is not.
+        self.add("notes.md", "the key is in /home/" + "alice/.ssh\n")
+        self.add("notes.md", "the key is in the owner's home\n")
+        self.assertEqual(sanitize.scan_history(self.repo, "HEAD~1..HEAD", set()), [])
+
+    def test_a_commit_that_adds_a_flagged_line_is_found(self):
+        self.add("notes.md", "the key is in /home/" + "alice/.ssh\n")
+        found = sanitize.scan_history(self.repo, "HEAD~1..HEAD", set())
+        self.assertEqual([finding.kind for finding in found], ["home-path"])
+
+    def test_a_flagged_commit_message_is_found(self):
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", "docs: see /home/" + "alice/notes")
+        found = sanitize.scan_history(self.repo, "HEAD~1..HEAD", set())
+        self.assertEqual([finding.kind for finding in found], ["home-path"])
+
 
 def run_outside_utf8(repo: Path) -> subprocess.CompletedProcess[str]:
     """The tool as a command, with Python's UTF-8 mode and locale coercion off.
@@ -424,6 +440,125 @@ class PrePushTest(unittest.TestCase):
         done = self.push()
         self.assertEqual(done.returncode, 1)
         self.assertIn("no Python 3", done.stderr)
+
+
+ZERO = "0" * 40
+
+
+class PushCheckTest(unittest.TestCase):
+    """tools/sanitize-push.sh, run as git runs a pre-push hook.
+
+    The remote already holds two commits: one that published a home path and
+    one that took it out. A push can stop only what it is about to publish,
+    so the check reads the commits the push adds, not those already there.
+    """
+
+    def setUp(self):
+        self.sh = shutil.which("sh")
+        if not self.sh:
+            self.skipTest("no sh on this machine; git's hooks need one")
+        self.temp = tempfile.TemporaryDirectory()
+        self.repo = Path(self.temp.name)
+        self.run_git("init", "-q", "-b", "main")
+        self.commit("notes.md", "the key is in /home/" + "alice/.ssh\n")
+        self.commit("notes.md", "the key is in the owner's home\n")
+        self.published = self.rev("HEAD")
+        self.run_git("update-ref", "refs/remotes/origin/main", self.published)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def run_git(self, *args: str) -> str:
+        """Run git as a public bot identity, which gives no term to look for."""
+        return subprocess.run(
+            ["git", "-C", str(self.repo), "-c", "user.name=tester",
+             "-c", "user.email=tester@bots.noreply.github.com", *args],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+
+    def rev(self, name: str) -> str:
+        return self.run_git("rev-parse", name)
+
+    def commit(self, path: str, text: str) -> str:
+        """Commit one file and return the commit."""
+        (self.repo / path).write_text(text, encoding="utf-8")
+        self.run_git("add", path)
+        self.run_git("commit", "-q", "-m", "docs: a note")
+        return self.rev("HEAD")
+
+    def push(self, *lines: tuple[str, str, str, str]) -> subprocess.CompletedProcess[str]:
+        """The check, given git's lines for a push to the public org."""
+        return subprocess.run(
+            [
+                self.sh,
+                str(HERE / "tools" / "sanitize-push.sh"),
+                "origin",
+                "https://github.com/hopecurrent/repo.git",
+            ],
+            cwd=self.repo,
+            input="".join(" ".join(line) + "\n" for line in lines),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_a_clean_commit_over_published_history_passes(self):
+        head = self.commit("README.md", "The owner wrote the spec.\n")
+        done = self.push(("refs/heads/main", head, "refs/heads/main", self.published))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_a_new_commit_with_a_finding_is_refused(self):
+        head = self.commit("README.md", "see /home/" + "alice/spec\n")
+        done = self.push(("refs/heads/main", head, "refs/heads/main", self.published))
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("home-path", done.stdout)
+
+    def test_a_new_branch_is_read_from_where_it_leaves_the_remote(self):
+        self.run_git("checkout", "-q", "-b", "topic")
+        head = self.commit("README.md", "The owner wrote the spec.\n")
+        done = self.push(("refs/heads/topic", head, "refs/heads/topic", ZERO))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_a_new_branch_with_a_finding_is_refused(self):
+        self.run_git("checkout", "-q", "-b", "topic")
+        head = self.commit("README.md", "see /home/" + "alice/spec\n")
+        done = self.push(("refs/heads/topic", head, "refs/heads/topic", ZERO))
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+
+    def test_a_remote_with_no_refs_has_the_whole_history_read(self):
+        self.run_git("update-ref", "-d", "refs/remotes/origin/main")
+        head = self.commit("README.md", "The owner wrote the spec.\n")
+        done = self.push(("refs/heads/main", head, "refs/heads/main", ZERO))
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("home-path", done.stdout)
+
+    def test_a_remote_commit_not_here_is_read_from_the_remote_refs(self):
+        # A forced push over a commit this clone never fetched.
+        head = self.commit("README.md", "The owner wrote the spec.\n")
+        done = self.push(("refs/heads/main", head, "refs/heads/main", "1" * 40))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_a_finding_left_in_the_working_folder_is_not_pushed(self):
+        head = self.commit("README.md", "The owner wrote the spec.\n")
+        (self.repo / "README.md").write_text("see /home/" + "alice/spec\n", encoding="utf-8")
+        done = self.push(("refs/heads/main", head, "refs/heads/main", self.published))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_the_tree_of_the_pushed_commit_is_read(self):
+        # A branch from before the fix still holds the published finding;
+        # the working folder, on main, does not.
+        self.run_git("checkout", "-q", "-b", "old", self.published + "~1")
+        head = self.commit("README.md", "The owner wrote the spec.\n")
+        self.run_git("checkout", "-q", "main")
+        done = self.push(("refs/heads/old", head, "refs/heads/old", ZERO))
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("notes.md:1: home-path", done.stdout)
+
+    def test_a_deleted_branch_is_not_read(self):
+        done = self.push(("(delete)", ZERO, "refs/heads/old", self.published))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
 
 class EncodingTest(unittest.TestCase):
