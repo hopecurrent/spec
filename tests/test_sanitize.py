@@ -84,6 +84,33 @@ class TextTest(unittest.TestCase):
         self.assertEqual(findings('TOKEN = "an-e2e-page-token-0123456789abcdef"\n'), [])
         self.assertEqual(findings("token = readWhenThere(path, until)\n"), [])
 
+    def test_a_public_key_token_in_an_assembly_identity_passes(self):
+        # Windows' Common Controls manifest, the same on every machine.
+        self.assertEqual(
+            findings("name='Microsoft.Windows.Common-Controls' publicKeyToken='6595b64144ccf1df'\n"),
+            [],
+        )
+        self.assertEqual(findings('<assemblyIdentity publicKeyToken="6595b64144ccf1df"/>\n'), [])
+
+    def test_a_secret_beside_a_public_key_token_is_found(self):
+        self.assertEqual(
+            [finding.kind for finding in findings('apiToken = "6595b64144ccf1df0a1b"\n')],
+            ["credential"],
+        )
+        self.assertEqual(
+            [finding.kind for finding in findings('token = "6595b64144ccf1df"\n')],
+            ["credential"],
+        )
+        self.assertEqual(
+            [
+                finding.kind
+                for finding in findings(
+                    "publicKeyToken='6595b64144ccf1df' token='q8Rk2vLm9XwZ4tYb'\n"
+                )
+            ],
+            ["credential"],
+        )
+
     def test_a_personal_email_is_found(self):
         self.assertEqual(
             [finding.kind for finding in findings("write to alice@real.example.org\n")],

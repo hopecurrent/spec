@@ -77,10 +77,15 @@ SECRET_PATTERNS = (
     ("local-host", re.compile(r"(?<!\.)\b(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+local\b(?!\.)")),
 )
 CREDENTIAL = re.compile(
-    r"(?i)(?:\b[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD)\b"
+    r"(?i)(?P<name>\b[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD)\b"
     r"|\b(?:api[_-]?key|secret|token|password|passwd|pwd|private[_-]?key)\b)"
-    r"\s*[:=]\s*(?:[\"']([A-Za-z0-9_./+=-]{12,})[\"']|([A-Za-z0-9_./+=-]{16,})(?=\s*(?:$|[#;,])))"
+    r"\s*[:=]\s*(?:[\"'](?P<quoted>[A-Za-z0-9_./+=-]{12,})[\"']"
+    r"|(?P<bare>[A-Za-z0-9_./+=-]{16,})(?=\s*(?:$|[#;,])))"
 )
+# Names whose value is public by definition. A `publicKeyToken` in an assembly
+# identity (a Windows manifest, .NET) is the last 8 bytes of the SHA-1 hash of
+# the publisher's public key, published so that every machine can check it.
+PUBLIC_NAMES = {"publickeytoken"}
 TEST_SECRET = re.compile(r"(?i)(example|test|e2e|dummy|fake|sample|placeholder|workflow|replay|invalid)")
 HOME_PATTERNS = (
     ("home-path", re.compile(r"(?:/Users/|/home/)[A-Za-z0-9._-]+")),
@@ -307,11 +312,13 @@ def scan_text(
                         continue
                 if match:
                     found.append(Finding(place, kind, redact(match.group(0))))
-            match = CREDENTIAL.search(line)
-            if match:
-                value = match.group(1) or match.group(2) or ""
+            for match in CREDENTIAL.finditer(line):
+                if match.group("name").lower() in PUBLIC_NAMES:
+                    continue
+                value = match.group("quoted") or match.group("bare") or ""
                 if not TEST_SECRET.search(value):
                     found.append(Finding(place, "credential", redact(value)))
+                    break
             for match in EMAIL.finditer(line):
                 address = match.group(0).lower()
                 domain = address.split("@", 1)[1]
