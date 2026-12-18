@@ -99,6 +99,11 @@ EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 SECRET_FILE = re.compile(
     r"(^|/)(?:\.env(?:\.|$)|id_rsa|id_ed25519|.*\.pem|.*\.key)$", re.IGNORECASE
 )
+HOME_KINDS = {"home-path", "windows-home", "windows-unc"}
+# A container image's build file, and the account a line of it creates. The
+# home of an account the image creates is the image's own, not a machine's.
+CONTAINER_FILE = re.compile(r"(?:^|/)(?:Dockerfile|Containerfile)(?:\.[^/]*)?$|\.Dockerfile$")
+CREATES_ACCOUNT = re.compile(r"\b(?:useradd|adduser)\s+([^;&|\n\\]*)")
 SELF = {"tools/sanitize.py", "tests/test_sanitize.py"}
 IDENTITIES = Path(__file__).resolve().parent / "sanitize-identities"
 TEST_HOMES = {"p", "me", "someone", "cwd-canary", "example", "user", "nobody"}
@@ -289,13 +294,34 @@ def redact(text: str) -> str:
     return text[:4] + "…" if len(text) > 4 else "[redacted]"
 
 
+def image_accounts(path: str, text: str) -> frozenset[str]:
+    """The accounts a container file's `useradd` or `adduser` lines create.
+
+    The account is the last word of the command; a file that is not a
+    container's build file creates none.
+    """
+    if not CONTAINER_FILE.search(path):
+        return frozenset()
+    accounts = set()
+    for match in CREATES_ACCOUNT.finditer(text):
+        words = match.group(1).split()
+        if words and re.fullmatch(r"[a-z_][a-z0-9_-]*", words[-1]):
+            accounts.add(words[-1])
+    return frozenset(accounts)
+
+
 def scan_text(
-    text: str, terms: set[str], where: str, generic: bool = True
+    text: str,
+    terms: set[str],
+    where: str,
+    generic: bool = True,
+    own_homes: frozenset[str] = frozenset(),
 ) -> list[Finding]:
     """Every finding in one text, line by line.
 
     `generic` is false for the sanitizer and its fixtures, which hold the
-    patterns and examples the scan exists to find.
+    patterns and examples the scan exists to find. `own_homes` holds the
+    accounts a container image creates, whose homes are the image's.
     """
     found: list[Finding] = []
     patterns = [(kind, regex) for kind, regex in SECRET_PATTERNS]
@@ -305,13 +331,15 @@ def scan_text(
         place = f"{where}:{number}"
         if generic:
             for kind, regex in patterns:
-                match = regex.search(line)
-                if match and kind in {"home-path", "windows-home", "windows-unc"}:
-                    name = re.split(r"[/\\]", match.group(0))[-1]
-                    if name.lower() in TEST_HOMES:
-                        continue
-                if match:
+                for match in regex.finditer(line):
+                    if kind in HOME_KINDS:
+                        name = re.split(r"[/\\]", match.group(0))[-1]
+                        if name.lower() in TEST_HOMES:
+                            continue
+                        if kind == "home-path" and name in own_homes:
+                            continue
                     found.append(Finding(place, kind, redact(match.group(0))))
+                    break
             for match in CREDENTIAL.finditer(line):
                 if match.group("name").lower() in PUBLIC_NAMES:
                     continue
@@ -351,8 +379,9 @@ def scan_tree(root: Path, terms: set[str]) -> list[Finding]:
         if b"\0" in data[:8000]:
             continue
         generic = path not in SELF
+        text = data.decode("utf-8", errors="replace")
         found += scan_text(path, terms, path, generic)
-        found += scan_text(data.decode("utf-8", errors="replace"), terms, path, generic)
+        found += scan_text(text, terms, path, generic, image_accounts(path, text))
     return found
 
 
@@ -382,10 +411,11 @@ def scan_history(root: Path, rev: str, terms: set[str]) -> list[Finding]:
         return [Finding(rev, "git", done.stderr.strip() or "cannot read history")]
     commit = rev
     path = "?"
+    changed: list[tuple[str, str, str]] = []
     header = False
     for line in done.stdout.splitlines():
         if line.startswith("commit "):
-            commit = line.split(" ", 1)[1][:12]
+            commit = line.split(" ", 1)[1]
             header = False
             continue
         if line.startswith("diff --git "):
@@ -401,8 +431,19 @@ def scan_history(root: Path, rev: str, terms: set[str]) -> list[Finding]:
             continue
         if not line.startswith(("+", "-")):
             continue
-        body = line[1:]
-        for finding in scan_text(body, terms, f"{commit}:{path}", path not in SELF):
+        changed.append((commit, path, line[1:]))
+    accounts: dict[tuple[str, str], frozenset[str]] = {}
+    for commit, path, body in changed:
+        if CONTAINER_FILE.search(path) and (commit, path) not in accounts:
+            # The file as the commit left it, and every line the commit changed in it.
+            shown = git(root, "show", f"{commit}:{path}")
+            lines = [line for c, p, line in changed if (c, p) == (commit, path)]
+            text = (shown.stdout if shown.returncode == 0 else "") + "\n".join(lines)
+            accounts[(commit, path)] = image_accounts(path, text)
+    for commit, path, body in changed:
+        own_homes = accounts.get((commit, path), frozenset())
+        where = f"{commit[:12]}:{path}"
+        for finding in scan_text(body, terms, where, path not in SELF, own_homes):
             key = (finding.where, finding.kind, finding.message)
             if key not in seen:
                 seen.add(key)

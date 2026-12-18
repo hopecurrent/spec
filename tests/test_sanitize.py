@@ -256,6 +256,37 @@ class TreeTest(unittest.TestCase):
         git(self.repo, "add", path)
         git(self.repo, "commit", "-q", "-m", "build: an image")
 
+    IMAGE = (
+        "FROM debian\n"
+        "RUN useradd --create-home --uid 1000 agent \\\n"
+        "    && mkdir -p /home/agent/.cache\n"
+        "ENV HOME=/home/agent\n"
+    )
+
+    def kinds(self) -> list[str]:
+        """The kinds of finding in the tree and the history."""
+        found = sanitize.scan_tree(self.repo, set())
+        found += sanitize.scan_history(self.repo, "HEAD", set())
+        return [finding.kind for finding in found]
+
+    def test_a_home_an_image_creates_passes_in_its_dockerfile(self):
+        self.add("Dockerfile", self.IMAGE)
+        self.add("Dockerfile", self.IMAGE + "COPY models.json /home/agent/models.json\n")
+        self.assertEqual(self.kinds(), [])
+
+    def test_another_home_in_the_dockerfile_is_found(self):
+        self.add("Dockerfile", self.IMAGE + "COPY /home/alice/key /tmp/key\n")
+        self.assertEqual(self.kinds(), ["home-path", "home-path"])
+
+    def test_a_home_no_line_creates_is_found_in_a_dockerfile(self):
+        self.add("Dockerfile", "FROM debian\nENV HOME=/home/agent\n")
+        self.assertEqual(self.kinds(), ["home-path", "home-path"])
+
+    def test_the_same_home_outside_a_dockerfile_is_found(self):
+        self.add("Dockerfile", self.IMAGE)
+        self.add("notes.md", "the key is in /home/agent/.ssh\n")
+        self.assertEqual(self.kinds(), ["home-path", "home-path"])
+
     def test_a_line_that_looks_like_a_diff_header_is_scanned(self):
         # The second commit removes "-- a/ ..." and adds "++ b/ ...": in its
         # diff the two lines start "--- a/" and "+++ b/", as a header does.
