@@ -49,6 +49,8 @@ EXAMPLES = {
     "users.noreply.github.com",
     "bots.noreply.github.com",
 }
+# The top-level domains RFC 2606 reserves, where no one receives mail.
+RESERVED_DOMAINS = (".example", ".invalid", ".localhost", ".test")
 SECRET_PATTERNS = (
     ("private-key", re.compile(r"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----")),
     (
@@ -350,7 +352,7 @@ def scan_text(
             for match in EMAIL.finditer(line):
                 address = match.group(0).lower()
                 domain = address.split("@", 1)[1]
-                allowed = domain in EXAMPLES or domain.endswith((".invalid", ".test"))
+                allowed = domain in EXAMPLES or domain.endswith(RESERVED_DOMAINS)
                 if address != "noreply@github.com" and not allowed:
                     found.append(Finding(place, "email", redact(match.group(0))))
         for term, regex in term_regexes:

@@ -154,6 +154,18 @@ class TextTest(unittest.TestCase):
             ["local-host"],
         )
 
+    def test_an_address_at_a_reserved_top_level_domain_passes(self):
+        self.assertEqual(findings('("http://127.0.0.1:1@clickhouse.example", false),\n'), [])
+        self.assertEqual(findings("write to alice@box.localhost\n"), [])
+
+    def test_an_address_at_a_name_like_a_reserved_one_is_found(self):
+        for line in (
+            "write to alice@clickhouse.examples\n",
+            "write to alice@example.co\n",
+            "write to alice@localhost.example.org\n",
+        ):
+            self.assertEqual([finding.kind for finding in findings(line)], ["email"], line)
+
     def test_an_example_email_passes(self):
         self.assertEqual(findings("write to alice@example.com\n"), [])
         self.assertEqual(findings("write to alice@thread-flow.invalid\n"), [])
