@@ -8,6 +8,7 @@ reads the real `.sanitize` file in these tests.
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -83,6 +84,33 @@ class TextTest(unittest.TestCase):
         self.assertEqual(findings('TOKEN = "an-e2e-page-token-0123456789abcdef"\n'), [])
         self.assertEqual(findings("token = readWhenThere(path, until)\n"), [])
 
+    def test_a_public_key_token_in_an_assembly_identity_passes(self):
+        # Windows' Common Controls manifest, the same on every machine.
+        self.assertEqual(
+            findings("name='Microsoft.Windows.Common-Controls' publicKeyToken='6595b64144ccf1df'\n"),
+            [],
+        )
+        self.assertEqual(findings('<assemblyIdentity publicKeyToken="6595b64144ccf1df"/>\n'), [])
+
+    def test_a_secret_beside_a_public_key_token_is_found(self):
+        self.assertEqual(
+            [finding.kind for finding in findings('apiToken = "6595b64144ccf1df0a1b"\n')],
+            ["credential"],
+        )
+        self.assertEqual(
+            [finding.kind for finding in findings('token = "6595b64144ccf1df"\n')],
+            ["credential"],
+        )
+        self.assertEqual(
+            [
+                finding.kind
+                for finding in findings(
+                    "publicKeyToken='6595b64144ccf1df' token='q8Rk2vLm9XwZ4tYb'\n"
+                )
+            ],
+            ["credential"],
+        )
+
     def test_a_personal_email_is_found(self):
         self.assertEqual(
             [finding.kind for finding in findings("write to alice@real.example.org\n")],
@@ -125,6 +153,18 @@ class TextTest(unittest.TestCase):
             [finding.kind for finding in findings("reach build.desk.local\n")],
             ["local-host"],
         )
+
+    def test_an_address_at_a_reserved_top_level_domain_passes(self):
+        self.assertEqual(findings('("http://127.0.0.1:1@clickhouse.example", false),\n'), [])
+        self.assertEqual(findings("write to alice@box.localhost\n"), [])
+
+    def test_an_address_at_a_name_like_a_reserved_one_is_found(self):
+        for line in (
+            "write to alice@clickhouse.examples\n",
+            "write to alice@example.co\n",
+            "write to alice@localhost.example.org\n",
+        ):
+            self.assertEqual([finding.kind for finding in findings(line)], ["email"], line)
 
     def test_an_example_email_passes(self):
         self.assertEqual(findings("write to alice@example.com\n"), [])
@@ -177,6 +217,97 @@ class TreeTest(unittest.TestCase):
         self.assertNotIn("flax", terms)
         self.assertNotIn("flax@bots.noreply.github.com", terms)
 
+    def commit_as(self, name: str, email: str) -> None:
+        """One empty commit by an identity."""
+        subprocess.run(
+            ["git", "-C", str(self.repo), "-c", f"user.name={name}",
+             "-c", f"user.email={email}", "commit", "-q", "--allow-empty", "-m", "chore: run"],
+            check=True,
+        )
+
+    def listed(self, text: str) -> tuple[frozenset[str], list[sanitize.Finding]]:
+        """The machine identities a list holding `text` gives."""
+        path = Path(self.temp.name) / "identities"
+        path.write_text(text, encoding="utf-8")
+        return sanitize.machine_identities(path)
+
+    def test_a_listed_machine_identity_gives_no_term(self):
+        self.commit_as("loom2 worker", "worker@loom2.invalid")
+        machines, problems = self.listed("worker@loom2.invalid  # loom2's own program\n")
+        self.assertEqual(problems, [])
+        terms = sanitize.derived_terms(self.repo, machines)
+        self.assertNotIn("worker", terms)
+        self.assertNotIn("loom2 worker", terms)
+        self.assertNotIn("worker@loom2.invalid", terms)
+
+    def test_the_same_name_at_an_address_not_listed_is_a_term(self):
+        self.commit_as("loom2 worker", "worker@elsewhere.invalid")
+        machines, _ = self.listed("worker@loom2.invalid  # loom2's own program\n")
+        self.assertIn("worker", sanitize.derived_terms(self.repo, machines))
+
+    def test_a_name_of_dictionary_words_is_a_term(self):
+        self.commit_as("Rose Hill", "rose@hill.example.org")
+        machines, _ = self.listed("worker@loom2.invalid  # loom2's own program\n")
+        terms = sanitize.derived_terms(self.repo, machines)
+        self.assertIn("Rose", terms)
+        self.assertIn("Hill", terms)
+
+    def test_a_listed_identity_without_a_reason_is_not_taken(self):
+        machines, problems = self.listed("worker@loom2.invalid\nhelper@x.invalid #  \n")
+        self.assertEqual(machines, frozenset())
+        self.assertEqual([finding.kind for finding in problems], ["identity-list"] * 2)
+
+    def test_the_spec_list_gives_a_reason_for_every_identity(self):
+        machines, problems = sanitize.machine_identities()
+        self.assertEqual(problems, [])
+        self.assertIn("worker@loom2.invalid", machines)
+
+    def add(self, path: str, text: str) -> None:
+        """Commit one file."""
+        (self.repo / path).write_text(text, encoding="utf-8")
+        git(self.repo, "add", path)
+        git(self.repo, "commit", "-q", "-m", "build: an image")
+
+    IMAGE = (
+        "FROM debian\n"
+        "RUN useradd --create-home --uid 1000 agent \\\n"
+        "    && mkdir -p /home/agent/.cache\n"
+        "ENV HOME=/home/agent\n"
+    )
+
+    def kinds(self) -> list[str]:
+        """The kinds of finding in the tree and the history."""
+        found = sanitize.scan_tree(self.repo, set())
+        found += sanitize.scan_history(self.repo, "HEAD", set())
+        return [finding.kind for finding in found]
+
+    def test_a_home_an_image_creates_passes_in_its_dockerfile(self):
+        self.add("Dockerfile", self.IMAGE)
+        self.add("Dockerfile", self.IMAGE + "COPY models.json /home/agent/models.json\n")
+        self.assertEqual(self.kinds(), [])
+
+    def test_another_home_in_the_dockerfile_is_found(self):
+        self.add("Dockerfile", self.IMAGE + "COPY /home/alice/key /tmp/key\n")
+        self.assertEqual(self.kinds(), ["home-path", "home-path"])
+
+    def test_a_home_no_line_creates_is_found_in_a_dockerfile(self):
+        self.add("Dockerfile", "FROM debian\nENV HOME=/home/agent\n")
+        self.assertEqual(self.kinds(), ["home-path", "home-path"])
+
+    def test_the_same_home_outside_a_dockerfile_is_found(self):
+        self.add("Dockerfile", self.IMAGE)
+        self.add("notes.md", "the key is in /home/agent/.ssh\n")
+        self.assertEqual(self.kinds(), ["home-path", "home-path"])
+
+    def test_a_line_that_looks_like_a_diff_header_is_scanned(self):
+        # The second commit removes "-- a/ ..." and adds "++ b/ ...": in its
+        # diff the two lines start "--- a/" and "+++ b/", as a header does.
+        self.add("q.sql", "-- a/ /home/alice/db\n")
+        self.add("q.sql", "++ b/ /home/alice/db\n")
+        history = sanitize.scan_history(self.repo, "HEAD", set())
+        commits = {finding.where.split(":")[0] for finding in history if finding.kind == "home-path"}
+        self.assertEqual(len(commits), 2)
+
     def test_a_term_removed_from_the_tree_is_found_in_history(self):
         (self.repo / "README.md").write_text("Alice wrote this.\n", encoding="utf-8")
         git(self.repo, "add", "README.md")
@@ -191,6 +322,142 @@ class TreeTest(unittest.TestCase):
 
     def test_a_clean_history_has_no_finding(self):
         self.assertEqual(sanitize.scan_history(self.repo, "HEAD", set()), [])
+
+
+def run_outside_utf8(repo: Path) -> subprocess.CompletedProcess[str]:
+    """The tool as a command, with Python's UTF-8 mode and locale coercion off.
+
+    The locale is then ASCII on Linux and macOS, and the ANSI code page on
+    Windows, as on a desk where `PYTHONUTF8` is not set.
+    """
+    env = dict(os.environ, LC_ALL="C", LANG="C", PYTHONCOERCECLOCALE="0")
+    env.pop("PYTHONUTF8", None)
+    env.pop("PYTHONIOENCODING", None)
+    return subprocess.run(
+        [
+            sys.executable,
+            "-X",
+            "utf8=0",
+            str(HERE / "tools" / "sanitize.py"),
+            "--root",
+            str(repo),
+            "--no-git-identity",
+            "--tree",
+            "--history",
+            "HEAD",
+        ],
+        capture_output=True,
+        env=env,
+        check=False,
+    )
+
+
+class PrePushTest(unittest.TestCase):
+    """The spec's pre-push hook, run as git runs it, on a desk without `python3`.
+
+    Windows has no `python3`: the name is a Store alias that prints a hint
+    and exits 49. The hook must find a Python 3 that runs, and say so when
+    there is none.
+    """
+
+    def setUp(self):
+        self.sh = shutil.which("sh")
+        if not self.sh:
+            self.skipTest("no sh on this machine; git's hooks need one")
+        self.temp = tempfile.TemporaryDirectory()
+        self.repo = Path(self.temp.name) / "repo"
+        self.bin = Path(self.temp.name) / "bin"
+        self.repo.mkdir()
+        self.bin.mkdir()
+        bot = ("-c", "user.name=tester", "-c", "user.email=tester@bots.noreply.github.com")
+        subprocess.run(["git", "-C", str(self.repo), "init", "-q"], check=True)
+        (self.repo / "README.md").write_text("The owner wrote the spec.\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.repo), "add", "README.md"], check=True)
+        subprocess.run(
+            ["git", "-C", str(self.repo), *bot, "commit", "-q", "-m", "docs: start"],
+            check=True,
+        )
+        self.head = subprocess.run(
+            ["git", "-C", str(self.repo), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        self.fake("python3", 'echo "Python was not found" >&2\nexit 49\n')
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def fake(self, name: str, body: str) -> None:
+        """A program on the hook's PATH."""
+        path = self.bin / name
+        path.write_text("#!/bin/sh\n" + body, encoding="utf-8", newline="\n")
+        path.chmod(0o755)
+
+    def push(self) -> subprocess.CompletedProcess[str]:
+        """The hook, as git calls it for a push of HEAD to the public org."""
+        tools = [str(Path(shutil.which(name)).parent) for name in ("git", "sh")]
+        env = dict(os.environ, PATH=os.pathsep.join([str(self.bin), *tools]))
+        return subprocess.run(
+            [
+                self.sh,
+                str(HERE / ".githooks" / "pre-push"),
+                "origin",
+                "https://github.com/hopecurrent/repo.git",
+            ],
+            cwd=self.repo,
+            input=f"refs/heads/main {self.head} refs/heads/main {'0' * 40}\n",
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
+        )
+
+    def test_the_hook_runs_python_when_python3_does_not_run(self):
+        self.fake("python", f'exec "{Path(sys.executable).as_posix()}" "$@"\n')
+        done = self.push()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("sanitize: clean", done.stdout)
+
+    def test_the_hook_refuses_the_push_when_no_python_runs(self):
+        self.fake("python", "exit 127\n")
+        done = self.push()
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("no Python 3", done.stderr)
+
+
+class EncodingTest(unittest.TestCase):
+    """The tool reads git's output as UTF-8 whatever the system's locale."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.repo = Path(self.temp.name)
+        git(self.repo, "init", "-q")
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def commit(self, text: str) -> None:
+        """Commit one file holding `text`, in UTF-8."""
+        (self.repo / "README.md").write_text(text, encoding="utf-8")
+        git(self.repo, "add", "README.md")
+        git(self.repo, "commit", "-q", "-m", "docs: start")
+
+    def test_a_history_in_utf8_is_read_outside_a_utf8_locale(self):
+        # "Ł" is C5 81 in UTF-8: 0x81 is no character in Windows-1252, and
+        # neither byte is ASCII.
+        self.commit("Łódź, a city.\n")
+        done = run_outside_utf8(self.repo)
+        self.assertNotIn(b"Traceback", done.stderr)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn(b"sanitize: clean", done.stdout)
+
+    def test_a_finding_is_printed_outside_a_utf8_locale(self):
+        self.commit("Łódź; write to alice@real.example.org\n")
+        done = run_outside_utf8(self.repo)
+        self.assertNotIn(b"Traceback", done.stderr)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn(b"email", done.stdout)
 
 
 if __name__ == "__main__":

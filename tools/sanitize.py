@@ -11,6 +11,12 @@ The tool has three jobs:
 - a person: names and email addresses read from the repository's own git
   identity and history, plus anything in a local `.sanitize` file.
 
+An identity in git is a person's unless it is a public GitHub machine
+address, or its address is in `sanitize-identities` beside this file: the
+spec's reviewed list of programs that commit, each with its reason. The list
+lives in the spec, not in the repository scanned, so that no repository adds
+to the list that judges it.
+
 The local `.sanitize` file is never tracked. It holds terms that are not in
 git, one per line, with `#` for a comment. The same terms may come from
 `SANITIZE_TERMS`, one per line or comma-separated.
@@ -43,6 +49,8 @@ EXAMPLES = {
     "users.noreply.github.com",
     "bots.noreply.github.com",
 }
+# The top-level domains RFC 2606 reserves, where no one receives mail.
+RESERVED_DOMAINS = (".example", ".invalid", ".localhost", ".test")
 SECRET_PATTERNS = (
     ("private-key", re.compile(r"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----")),
     (
@@ -71,10 +79,15 @@ SECRET_PATTERNS = (
     ("local-host", re.compile(r"(?<!\.)\b(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+local\b(?!\.)")),
 )
 CREDENTIAL = re.compile(
-    r"(?i)(?:\b[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD)\b"
+    r"(?i)(?P<name>\b[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD)\b"
     r"|\b(?:api[_-]?key|secret|token|password|passwd|pwd|private[_-]?key)\b)"
-    r"\s*[:=]\s*(?:[\"']([A-Za-z0-9_./+=-]{12,})[\"']|([A-Za-z0-9_./+=-]{16,})(?=\s*(?:$|[#;,])))"
+    r"\s*[:=]\s*(?:[\"'](?P<quoted>[A-Za-z0-9_./+=-]{12,})[\"']"
+    r"|(?P<bare>[A-Za-z0-9_./+=-]{16,})(?=\s*(?:$|[#;,])))"
 )
+# Names whose value is public by definition. A `publicKeyToken` in an assembly
+# identity (a Windows manifest, .NET) is the last 8 bytes of the SHA-1 hash of
+# the publisher's public key, published so that every machine can check it.
+PUBLIC_NAMES = {"publickeytoken"}
 TEST_SECRET = re.compile(r"(?i)(example|test|e2e|dummy|fake|sample|placeholder|workflow|replay|invalid)")
 HOME_PATTERNS = (
     ("home-path", re.compile(r"(?:/Users/|/home/)[A-Za-z0-9._-]+")),
@@ -88,7 +101,13 @@ EMAIL = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 SECRET_FILE = re.compile(
     r"(^|/)(?:\.env(?:\.|$)|id_rsa|id_ed25519|.*\.pem|.*\.key)$", re.IGNORECASE
 )
+HOME_KINDS = {"home-path", "windows-home", "windows-unc"}
+# A container image's build file, and the account a line of it creates. The
+# home of an account the image creates is the image's own, not a machine's.
+CONTAINER_FILE = re.compile(r"(?:^|/)(?:Dockerfile|Containerfile)(?:\.[^/]*)?$|\.Dockerfile$")
+CREATES_ACCOUNT = re.compile(r"\b(?:useradd|adduser)\s+([^;&|\n\\]*)")
 SELF = {"tools/sanitize.py", "tests/test_sanitize.py"}
+IDENTITIES = Path(__file__).resolve().parent / "sanitize-identities"
 TEST_HOMES = {"p", "me", "someone", "cwd-canary", "example", "user", "nobody"}
 COMMON_WORDS = {
     "and",
@@ -116,9 +135,18 @@ class Finding:
 
 
 def git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    """Run git in `root` and return its result."""
+    """Run git in `root` and return its result, its output read as UTF-8.
+
+    Git writes paths, names, and commit text in UTF-8 on every system; the
+    system's locale (the ANSI code page on Windows) is not what git wrote. A
+    byte that is not UTF-8 becomes U+FFFD, so the scan goes on past it.
+    """
     return subprocess.run(
-        ["git", "-C", str(root), *args], capture_output=True, text=True, check=False
+        ["git", "-C", str(root), *args],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
     )
 
 
@@ -146,6 +174,33 @@ def is_bot(email: str) -> bool:
     )
 
 
+def machine_identities(
+    path: Path = IDENTITIES,
+) -> tuple[frozenset[str], list[Finding]]:
+    """The addresses a reviewed list names as programs, and its unusable entries.
+
+    An entry is an address, then `#` and the reason it is not a person. An
+    entry without a reason is not taken and is reported, so that the list
+    stays a reviewed one.
+    """
+    machines: set[str] = set()
+    problems: list[Finding] = []
+    if not path.is_file():
+        return frozenset(), problems
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        entry, _, reason = line.partition("#")
+        address = entry.strip().lower()
+        if not address:
+            continue
+        if not reason.strip():
+            problems.append(
+                Finding(f"{path.name}:{number}", "identity-list", "an entry without a reason")
+            )
+            continue
+        machines.add(address)
+    return frozenset(machines), problems
+
+
 def read_terms(path: Path | None, root: Path) -> set[str]:
     """Terms from a named file, `.sanitize`, the environment, and the machine."""
     terms: set[str] = set()
@@ -162,13 +217,21 @@ def read_terms(path: Path | None, root: Path) -> set[str]:
     return terms
 
 
-def derived_terms(root: Path) -> set[str]:
-    """What this checkout knows about its person and machine; never committed."""
+def derived_terms(root: Path, machines: frozenset[str] = frozenset()) -> set[str]:
+    """What this checkout knows about its person and machine; never committed.
+
+    `machines` holds the addresses of identities that are programs, whose
+    names and addresses are not terms.
+    """
+
+    def is_machine(address: str) -> bool:
+        return is_bot(address) or address.strip().lower() in machines
+
     terms: set[str] = set()
     name = git(root, "config", "--get", "user.name")
     email = git(root, "config", "--get", "user.email")
     if name.returncode == 0 and email.returncode == 0:
-        if not is_bot(email.stdout):
+        if not is_machine(email.stdout):
             add_identity(terms, name.stdout)
             add_identity(terms, email.stdout)
     done = git(root, "log", "--all", "--format=%an%x1f%ae%x1f%cn%x1f%ce%x1e")
@@ -178,7 +241,7 @@ def derived_terms(root: Path) -> set[str]:
             if len(parts) < 4:
                 continue
             for who, address in ((parts[0], parts[1]), (parts[2], parts[3])):
-                if is_bot(address):
+                if is_machine(address):
                     continue
                 add_identity(terms, who)
                 add_identity(terms, address)
@@ -198,7 +261,11 @@ def derived_terms(root: Path) -> set[str]:
     if sys.platform == "darwin":
         for key in ("ComputerName", "LocalHostName"):
             done = subprocess.run(
-                ["scutil", "--get", key], capture_output=True, text=True, check=False
+                ["scutil", "--get", key],
+                capture_output=True,
+                encoding="utf-8",
+                errors="replace",
+                check=False,
             )
             if done.returncode == 0 and done.stdout.strip():
                 terms.add(done.stdout.strip())
@@ -229,13 +296,34 @@ def redact(text: str) -> str:
     return text[:4] + "…" if len(text) > 4 else "[redacted]"
 
 
+def image_accounts(path: str, text: str) -> frozenset[str]:
+    """The accounts a container file's `useradd` or `adduser` lines create.
+
+    The account is the last word of the command; a file that is not a
+    container's build file creates none.
+    """
+    if not CONTAINER_FILE.search(path):
+        return frozenset()
+    accounts = set()
+    for match in CREATES_ACCOUNT.finditer(text):
+        words = match.group(1).split()
+        if words and re.fullmatch(r"[a-z_][a-z0-9_-]*", words[-1]):
+            accounts.add(words[-1])
+    return frozenset(accounts)
+
+
 def scan_text(
-    text: str, terms: set[str], where: str, generic: bool = True
+    text: str,
+    terms: set[str],
+    where: str,
+    generic: bool = True,
+    own_homes: frozenset[str] = frozenset(),
 ) -> list[Finding]:
     """Every finding in one text, line by line.
 
     `generic` is false for the sanitizer and its fixtures, which hold the
-    patterns and examples the scan exists to find.
+    patterns and examples the scan exists to find. `own_homes` holds the
+    accounts a container image creates, whose homes are the image's.
     """
     found: list[Finding] = []
     patterns = [(kind, regex) for kind, regex in SECRET_PATTERNS]
@@ -245,22 +333,26 @@ def scan_text(
         place = f"{where}:{number}"
         if generic:
             for kind, regex in patterns:
-                match = regex.search(line)
-                if match and kind in {"home-path", "windows-home", "windows-unc"}:
-                    name = re.split(r"[/\\]", match.group(0))[-1]
-                    if name.lower() in TEST_HOMES:
-                        continue
-                if match:
+                for match in regex.finditer(line):
+                    if kind in HOME_KINDS:
+                        name = re.split(r"[/\\]", match.group(0))[-1]
+                        if name.lower() in TEST_HOMES:
+                            continue
+                        if kind == "home-path" and name in own_homes:
+                            continue
                     found.append(Finding(place, kind, redact(match.group(0))))
-            match = CREDENTIAL.search(line)
-            if match:
-                value = match.group(1) or match.group(2) or ""
+                    break
+            for match in CREDENTIAL.finditer(line):
+                if match.group("name").lower() in PUBLIC_NAMES:
+                    continue
+                value = match.group("quoted") or match.group("bare") or ""
                 if not TEST_SECRET.search(value):
                     found.append(Finding(place, "credential", redact(value)))
+                    break
             for match in EMAIL.finditer(line):
                 address = match.group(0).lower()
                 domain = address.split("@", 1)[1]
-                allowed = domain in EXAMPLES or domain.endswith((".invalid", ".test"))
+                allowed = domain in EXAMPLES or domain.endswith(RESERVED_DOMAINS)
                 if address != "noreply@github.com" and not allowed:
                     found.append(Finding(place, "email", redact(match.group(0))))
         for term, regex in term_regexes:
@@ -289,8 +381,9 @@ def scan_tree(root: Path, terms: set[str]) -> list[Finding]:
         if b"\0" in data[:8000]:
             continue
         generic = path not in SELF
+        text = data.decode("utf-8", errors="replace")
         found += scan_text(path, terms, path, generic)
-        found += scan_text(data.decode("utf-8", errors="replace"), terms, path, generic)
+        found += scan_text(text, terms, path, generic, image_accounts(path, text))
     return found
 
 
@@ -315,39 +408,44 @@ def scan_history(root: Path, rev: str, terms: set[str]) -> list[Finding]:
                 if key not in seen:
                     seen.add(key)
                     found.append(finding)
-    done = subprocess.run(
-        [
-            "git",
-            "-C",
-            str(root),
-            "log",
-            "-p",
-            "--no-color",
-            "--format=commit %H",
-            rev,
-            "--",
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    done = git(root, "log", "-p", "--no-color", "--format=commit %H", rev, "--")
     if done.returncode != 0:
         return [Finding(rev, "git", done.stderr.strip() or "cannot read history")]
     commit = rev
     path = "?"
+    changed: list[tuple[str, str, str]] = []
+    header = False
     for line in done.stdout.splitlines():
         if line.startswith("commit "):
-            commit = line.split(" ", 1)[1][:12]
+            commit = line.split(" ", 1)[1]
+            header = False
             continue
-        if line.startswith("+++ b/"):
-            path = line[6:]
+        if line.startswith("diff --git "):
+            header = True
             continue
-        if line.startswith(("--- a/", "Binary files ", "index ", "diff --git ")):
+        if line.startswith("@@"):
+            header = False
+            continue
+        if header:
+            # A deleted file's header ends at "+++ /dev/null": its path is the old one.
+            if line.startswith(("--- a/", "+++ b/")):
+                path = line[6:]
             continue
         if not line.startswith(("+", "-")):
             continue
-        body = line[1:]
-        for finding in scan_text(body, terms, f"{commit}:{path}", path not in SELF):
+        changed.append((commit, path, line[1:]))
+    accounts: dict[tuple[str, str], frozenset[str]] = {}
+    for commit, path, body in changed:
+        if CONTAINER_FILE.search(path) and (commit, path) not in accounts:
+            # The file as the commit left it, and every line the commit changed in it.
+            shown = git(root, "show", f"{commit}:{path}")
+            lines = [line for c, p, line in changed if (c, p) == (commit, path)]
+            text = (shown.stdout if shown.returncode == 0 else "") + "\n".join(lines)
+            accounts[(commit, path)] = image_accounts(path, text)
+    for commit, path, body in changed:
+        own_homes = accounts.get((commit, path), frozenset())
+        where = f"{commit[:12]}:{path}"
+        for finding in scan_text(body, terms, where, path not in SELF, own_homes):
             key = (finding.where, finding.kind, finding.message)
             if key not in seen:
                 seen.add(key)
@@ -369,14 +467,17 @@ def main(argv: list[str]) -> int:
     )
     parser.add_argument("--max", type=int, default=0, help="stop after N findings")
     args = parser.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        # A finding's text may hold a character the console cannot show.
+        stream.reconfigure(errors="backslashreplace")
     root = Path(args.root).resolve()
     if not (root / ".git").exists():
         print(f"sanitize: {root} is not a git repository", file=sys.stderr)
         return 2
     terms = read_terms(args.terms, root)
+    machines, found = machine_identities()
     if not args.no_git_identity:
-        terms |= derived_terms(root)
-    found: list[Finding] = []
+        terms |= derived_terms(root, machines)
     if args.tree or not (args.tree or args.history):
         found += scan_tree(root, terms)
     if args.history:
