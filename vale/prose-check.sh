@@ -15,6 +15,19 @@ HERE="$(cd "$(dirname "$0")" && pwd -P)"
 INI="$HERE/vale.ini"
 TMPL="$HERE/line.tmpl"
 
+# Vale is a native program on Windows, where a path from `pwd -P` is a Unix
+# path (`/d/...`) it cannot open: `E100 [--config] Runtime error`. Hand it
+# native paths there, and the path as it is everywhere else.
+native() {
+  if command -v cygpath >/dev/null 2>&1; then
+    cygpath -w "$1"
+  else
+    printf '%s' "$1"
+  fi
+}
+INI_NATIVE="$(native "$INI")"
+TMPL_NATIVE="$(native "$TMPL")"
+
 # Vale where installers put it, then PATH; Git Bash's PATH may lack it.
 find_vale() {
   if [ -n "${VALE:-}" ] && [ -x "$VALE" ]; then
@@ -61,7 +74,7 @@ for f in $(git diff $FROM $TO --name-only --diff-filter=ACMR -- '*.md'); do
     | sed -n 's/^@@ -[0-9,]* +\([0-9]*\),\{0,1\}\([0-9]*\) @@.*/\1 \2/p' \
     | tr '\n' ' ')
   git show "$TO:$f" >"$TMP/staged.md"
-  (cd "$TMP" && "$V" --config "$INI" --output="$TMPL" staged.md \
+  (cd "$TMP" && "$V" --config "$INI_NATIVE" --output="$TMPL_NATIVE" staged.md \
     >alerts.txt 2>vale-err.txt)
   if [ $? -ge 2 ]; then
     echo "prose: Vale failed on $f; prose not checked:" \
