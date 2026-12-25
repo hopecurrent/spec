@@ -26,6 +26,12 @@ case "$url" in
   *) exit 0 ;;
 esac
 tool="$(dirname -- "$0")/sanitize.py"
+# On Windows (MSYS) a hook hands the script a POSIX path, `/d/...`, which the
+# native Python the check runs cannot open; give the tool the Windows form,
+# which both the shell and Python take.
+if command -v cygpath >/dev/null 2>&1; then
+  tool="$(cygpath -m "$tool")"
+fi
 if [ ! -f "$tool" ]; then
   echo "pre-push: $tool is not here; the sanitizer did not run" >&2
   exit 1
