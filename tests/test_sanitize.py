@@ -504,6 +504,31 @@ class PushCheckTest(unittest.TestCase):
             check=False,
         )
 
+    def posix(self, path: Path) -> str:
+        """The MSYS form of a path, which is what a hook on Windows hands."""
+        found = shutil.which("cygpath")
+        if not found:
+            self.skipTest("cygpath is not here; only Windows hands a POSIX path")
+        return subprocess.run(
+            [found, "-u", str(path)], capture_output=True, text=True, check=True
+        ).stdout.strip()
+
+    def test_a_posix_script_path_still_reaches_the_check(self):
+        # A hook on Windows hands the script a POSIX path, which the native
+        # Python the check runs cannot open; the script must hand the tool the
+        # Windows form. Every other case here passes a native path.
+        script = self.posix(HERE / "tools" / "sanitize-push.sh")
+        head = self.commit("README.md", "The owner wrote the spec.\n")
+        done = subprocess.run(
+            [self.sh, script, "origin", "https://github.com/hopecurrent/repo.git"],
+            cwd=self.repo,
+            input=f"refs/heads/main {head} refs/heads/main {self.published}\n",
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
     def test_a_clean_commit_over_published_history_passes(self):
         head = self.commit("README.md", "The owner wrote the spec.\n")
         done = self.push(("refs/heads/main", head, "refs/heads/main", self.published))
